@@ -47,7 +47,7 @@ result = build_analysis_result(..., special_terms=terms)
 | `base_terms[]` | 기본특약. `no`(1-6), `text`, `note`(④ 아래 ※ 안내처럼 따로 줄에 있는 안내), `choice`, `choice_status` |
 | `section_status` | 구역별 상태 `{"base_terms": ..., "custom_terms": ...}`. `read`(읽음) / `empty`(비어 있음) / `failed`(추출 실패). 아래 표 |
 | `custom_marker_found` | `※ 기타` 표시를 찾았는지 |
-| `custom_terms[]` | 직접 쓴 특약. `no`, `text`. 번호(1. 2. …)로 나누고, 번호가 없으면 문장 끝(…다.)에서 나눔 |
+| `custom_terms[]` | 직접 쓴 특약. `no`(번호), `text`(번호를 뺀 본문). 번호(1. 2. …)로 나누고, 번호가 없으면 문장 끝(…다.)에서 나눔 |
 | `custom_terms_text` | 직접 쓴 특약만 이은 텍스트. 없으면 `null` |
 | `masked`, `masking.counts` | 마스킹 처리를 했는지, 종류별로 가린 개수 |
 | `external_send_allowed`, `masking.residual_risks` | 외부 LLM에 보내도 되는지, 마스킹 뒤에도 남은 위험(`ADDRESS`, `POSSIBLE_NAME`). 아래 "외부 전송" 참고 |

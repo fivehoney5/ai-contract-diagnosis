@@ -236,8 +236,15 @@ def split_custom_terms(lines: list[str]) -> list[dict]:
                 nos.append(None)
     out = []
     for i, (g, no) in enumerate(zip(groups, nos), start=1):
+        # 번호("1.", "(2)", "-")는 no 칸에만 둔다. text에 남기면 화면에 "1. 1.임차인은…"처럼 두 번 보인다
+        g = [CUSTOM_NO_RE.sub("", g[0], count=1)] + g[1:] if numbered else g
         out.append({"no": no if no is not None else i, "text": join_lines(g)})
     return out
+
+
+def numbered_text(term: dict) -> str:
+    """section_text·custom_terms_text에 쓰는 "번호. 본문" 한 줄."""
+    return f"{term['no']}. {term['text']}"
 
 
 def extract_special_terms(lines: list[Line]) -> dict:
@@ -284,7 +291,7 @@ def extract_special_terms(lines: list[Line]) -> dict:
             section_lines.append(t["note"])
     if marker is not None:
         section_lines.append("※ 기타")
-    section_lines += [c["text"] for c in custom_terms]
+    section_lines += [numbered_text(c) for c in custom_terms]
 
     scores = [ln.score for ln in body if ln.score is not None]
     ocr_score = round(sum(scores) / len(scores), 4) if scores else None
@@ -316,7 +323,7 @@ def extract_special_terms(lines: list[Line]) -> dict:
         "check_items": build_check_items(base_terms, is_standard),
         "custom_marker_found": marker is not None,
         "custom_terms": custom_terms,
-        "custom_terms_text": "\n".join(c["text"] for c in custom_terms) or None,
+        "custom_terms_text": "\n".join(numbered_text(c) for c in custom_terms) or None,
         "ocr_score": ocr_score,
         "warnings": warnings,
     }
