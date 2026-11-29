@@ -1,3 +1,39 @@
 # AI 및 RAG
 
 지식베이스 정제, 근거 검색, 특약 분석과 수정안, 리포트 설명 및 답변 품질 평가를 담당합니다.
+
+## 특약 확인 카드
+
+팀의 분석 결과에서 `SPECIAL_TERMS_CHECK_NEEDED`가 있으면 특약 원본 확인을 안내합니다.
+이 카드의 판단은 문서 추출 결과에서 오므로 공개 근거 목록은 비어 있습니다.
+잔금 전 등기부 확인 안내는 별도 항목에서 다룹니다.
+
+```powershell
+Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | python -X utf8 -m ai.report_cards
+```
+
+서버에서는 `build_report(analysis)["report_cards"]`를 분석 결과에 추가할 수 있습니다.
+[가상 응답 예시](examples/first-report-example.json)를 참고하세요.
+
+## 서버 연동
+
+분석 결과 저장 전에 두 카드가 `result.report_cards`에 추가됩니다. 이전 결과에서 필드가 없으면 빈 목록으로 표시합니다.
+
+## 등기부 재확인 근거 검색
+
+문서 분석 결과에 `REGISTRY_OUTDATED`가 들어오면, AI 모듈이 [공개 안내 자료](../data/knowledge_base/guides/registry-recheck.jsonl)에서 BM25로 근거를 찾습니다. 자료의 요약문으로 설명을 구성하고 원문 링크와 `text_type: paraphrase`를 반환합니다. 근거가 없으면 최신 등기부 확인 안내만 반환합니다. 특약 추출 실패 카드에는 이 근거가 붙지 않습니다.
+
+검색에는 코드에 정의된 질문과 공개 자료만 사용합니다. 등기부·계약서 원문이나 외부 LLM 호출은 필요하지 않습니다. 기존 전체 등급은 그대로 유지합니다.
+
+```text
+python -m unittest discover -s ai/tests -v
+```
+
+## 설명 선택과 가상 특약 검토
+
+`enrich_analysis_result(analysis, select_explanation=...)`는 신탁등기 설명을 고르는 선택적 함수 연결을 지원합니다.
+선택 함수에는 신호 코드와 공개 자료 후보만 전달합니다. 후보의 ID를 반환하면 해당 공개 요약을 카드에 표시합니다.
+응답 형식이 틀리거나 호출이 실패하면 기존 공개 요약으로 돌아갑니다. 기본 서버 연결은 기존과 같이 동작합니다.
+
+가상 특약 검토는 `python -m ai.demo_clause_review balance_only`로 실행합니다.
+현재는 미리 정한 시나리오 세 가지를 받는 독립 시연 기능입니다. 실제 계약서 OCR 결과와 분석 API에는 연결되지 않습니다.

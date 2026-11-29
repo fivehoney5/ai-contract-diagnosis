@@ -48,8 +48,13 @@ class ResidualRiskTest(unittest.TestCase):
 
     def test_address_left(self):
         from document.contract.masking import residual_risks
-        for t in ("임차인은 서울특별시 노원구로 전입한다", "동일로 1414로 우편을 보낸다", "101동 707호", "상계동 123-4번지"):
+        for t in ("동일로 1414로 우편을 보낸다", "101동 707호", "상계동 123-4번지", "1203호에 거주한다"):
             self.assertEqual(residual_risks(t), ["ADDRESS"], t)
+
+    def test_city_level_is_not_detail_address(self):
+        # 팀 합의: 상세 주소만 가린다. 시·도와 시·군·구는 남아도 외부 전송을 막지 않는다
+        from document.contract.masking import residual_risks
+        self.assertEqual(residual_risks("임차인은 서울특별시 노원구로 전입한다"), [])
 
     def test_name_only_in_terms(self):
         from document.contract.masking import residual_risks
@@ -69,7 +74,9 @@ class ResidualRiskTest(unittest.TestCase):
         bad = mask_special_terms(dict(base, section_text="1. 임차인 홍길동은 마들로 999에 산다."), [], is_demo_data=True)
         self.assertTrue(bad["masked"])  # 마스킹은 했지만
         self.assertFalse(bad["external_send_allowed"])  # 외부로는 보내지 않는다
-        self.assertEqual(bad["masking"]["residual_risks"], ["ADDRESS", "POSSIBLE_NAME"])
+        # 주소는 외부로 보낼 때 가리므로 남은 위험은 이름뿐
+        self.assertEqual(bad["masking"]["residual_risks"], ["POSSIBLE_NAME"])
+        self.assertEqual(bad["masking"]["external_address_masked"], 1)
         self.assertEqual(bad["masking"]["external_send_blocked_by"], "RESIDUAL_RISK")
 
     def test_real_document_blocked_by_default(self):
@@ -80,6 +87,81 @@ class ResidualRiskTest(unittest.TestCase):
         self.assertFalse(r["external_send_allowed"])  # 실제 계약서라 보내지 않는다
         self.assertEqual(r["masking"]["external_send_blocked_by"], "REAL_DOCUMENT")
         self.assertFalse(r["masking"]["is_demo_data"])
+
+
+class MaskAddressTest(unittest.TestCase):
+    """팀 합의: 외부 LLM에 넘기는 특약 텍스트에서만 상세 주소를 가린다."""
+
+    def test_detail_address(self):
+        from document.contract import mask_address
+        cases = {
+            "서울특별시 노원구 동일로 1414, 101동 707호": "서울특별시 노원구 동일로 [번호], [동·호수]",
+            "상계동 123-4번지에 있는 주택": "상계동 [번지]에 있는 주택",
+            "상계동 산12번지": "상계동 [번지]",
+            "마들로12길 34-5 주택": "마들로12길 [번호] 주택",
+            "1203호에 거주한다": "[호수]에 거주한다",
+            # 리뷰 반영: - 없는 지번, 숫자 뒤 "건물"
+            "상계동 720 가상아파트": "상계동 [번지] 가상아파트",
+            "하계동 12 소재 주택": "하계동 [번지] 소재 주택",
+            "동일로 1414 건물의 근저당": "동일로 [번호] 건물의 근저당",
+            "종로1가 12 주택": "종로1가 [번지] 주택",
+        }
+        for src, want in cases.items():
+            counts = {}
+            self.assertEqual(mask_address(src, counts), want, src)
+            self.assertGreaterEqual(counts["address"], 1)
+
+    def test_not_address(self):
+        from document.contract import mask_address
+        for t in ("보증금으로 1,000만원을 낸다.", "잔금일 기준으로 2027.1.29까지 말소한다.", "임대인으로 1개월 안에",
+                  "제3조 제1호", "지하철 1호선", "2027-01-29", "최대 6개월까지 유예한다.", "임차인 ***은 통지한다.",
+                  "상계동 3일 안에", "상계동 1층", "근저당 3건을 말소한다", "공동 2인", "상계동 2027.1.29"):
+            self.assertEqual(mask_address(t), t, t)
+
+    def test_review_sentences_block_send(self):
+        # 리뷰 반영: 가리지 못한 주소가 남으면 안 되고, 가린 뒤에는 남은 위험이 없어야 한다
+        from document.contract import external_llm_terms
+        from document.contract.masking import residual_risks
+        for t, want in (("1. 상계동 720 가상아파트를 인도한다.", "1. 상계동 [번지] 가상아파트를 인도한다."),
+                        ("1. 하계동 12 소재 주택의 근저당을 말소한다.", "1. 하계동 [번지] 소재 주택의 근저당을 말소한다."),
+                        ("1. 동일로 1414 건물의 근저당을 말소한다.", "1. 동일로 [번호] 건물의 근저당을 말소한다.")):
+            self.assertEqual(residual_risks(t), ["ADDRESS"], t)
+            base = {"extraction_status": "ok", "base_terms": [], "custom_terms": [], "masked": False, "section_text": t}
+            r = mask_special_terms(base, [], is_demo_data=True)
+            self.assertEqual(external_llm_terms(r)["section_text"], want)
+
+
+class ExternalLlmTermsTest(unittest.TestCase):
+    def result(self, text, *, demo=True):
+        base = {"extraction_status": "ok", "base_terms": [], "masked": False, "section_text": text,
+                "custom_terms_text": text, "custom_terms": [{"no": 1, "text": text}]}
+        return mask_special_terms(base, [], is_demo_data=demo)
+
+    def test_demo_address_masked_only_for_llm(self):
+        from document.contract import external_llm_terms
+        text = "1. 임대인은 동일로 1414 101동 707호의 근저당을 잔금일에 말소한다."
+        r = self.result(text)
+        self.assertTrue(r["external_send_allowed"])
+        self.assertEqual(r["section_text"], text)  # 화면·서버용 텍스트는 주소 그대로
+        out = external_llm_terms(r)
+        want = "1. 임대인은 동일로 [번호] [동·호수]의 근저당을 잔금일에 말소한다."
+        self.assertEqual(out["section_text"], want)
+        self.assertEqual(out["custom_terms_text"], want)
+        self.assertEqual(out["custom_terms"], [{"no": 1, "text": want}])
+
+    def test_blocked_returns_none(self):
+        from document.contract import external_llm_terms
+        self.assertIsNone(external_llm_terms(self.result("1. 반려동물을 기르지 않는다.", demo=False)))  # 실제 계약서
+        self.assertIsNone(external_llm_terms(self.result("1. 임차인 홍길동은 통지한다.")))  # 이름이 남음
+        self.assertIsNone(external_llm_terms({"extraction_status": "failed", "external_send_allowed": True}))
+        self.assertIsNone(external_llm_terms(None))
+
+    def test_grader_block(self):
+        from document.contract import external_llm_terms
+        from document.risk.grader import special_terms_part
+        r = self.result("1. 상계동 123-4번지 주택의 근저당을 말소한다.")
+        _, st = special_terms_part(r)
+        self.assertEqual(external_llm_terms(st)["section_text"], "1. 상계동 [번지] 주택의 근저당을 말소한다.")
 
 
 class PartyNamesTest(unittest.TestCase):

@@ -210,7 +210,7 @@ def special_terms_part(st: dict | None) -> tuple[dict, dict | None]:
     }
     if ok:
         # 특약 추출 모듈(document/contract)이 주는 나눈 결과. AI 모듈이 직접 쓴 특약만 골라 볼 수 있게 넘긴다
-        for key in ("form", "base_terms", "custom_terms", "custom_terms_text", "warnings", "masking"):
+        for key in ("form", "base_terms", "check_items", "custom_terms", "custom_terms_text", "warnings", "masking"):
             if key in st:
                 block[key] = st[key]
     if ok:
