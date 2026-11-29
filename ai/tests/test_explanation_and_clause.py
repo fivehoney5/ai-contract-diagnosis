@@ -25,7 +25,9 @@ class ExplanationTests(unittest.TestCase):
         selected = []
         result = enrich_analysis_result(self.analysis, select_explanation=choose)
         self.assertEqual(len(selected), 1)
-        self.assertIn(selected[0], result["report_cards"][0]["description"])
+        card = result["report_cards"][0]
+        self.assertIn(selected[0], card["description"])
+        self.assertEqual(card["evidence"][0]["summary"], selected[0])
         self.assertEqual(result["grade"], self.analysis["grade"])
 
     def test_provider_failure_and_unrecognized_output_fall_back(self):
@@ -43,7 +45,9 @@ class DemoClauseTests(unittest.TestCase):
         result = review_demo_clause("balance_only")
         self.assertEqual(result["suggestion"]["label"], "검토용 예시 문구")
         self.assertIn("약정일의 다음 날", result["suggestion"]["text"])
-        self.assertTrue(result["evidence"][0]["url"].startswith("https://www.moj.go.kr/"))
+        self.assertIn("법률 자문", result["suggestion"]["notice"])
+        self.assertIn("기본특약 ①", result["evidence"][0]["summary"])
+        self.assertTrue(result["evidence"][0]["url"].endswith("/452786/download.do#page=2"))
 
     def test_unreadable_and_covered_do_not_offer_rewrite(self):
         for scenario in ("unreadable", "covered"):

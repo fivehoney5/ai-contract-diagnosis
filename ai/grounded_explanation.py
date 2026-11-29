@@ -1,17 +1,17 @@
 """Let an optional model select a grounded explanation from public candidates."""
 
 
-def explain_trust(evidence, select_explanation=None):
+def rank_trust_evidence(evidence, select_explanation=None):
     if not evidence:
-        return ""
+        return []
     if select_explanation is None:
-        return evidence[0]["summary"]
+        return evidence
 
     candidates = [
         {"id": item["id"], "title": item["title"], "summary": item["summary"]}
         for item in evidence
     ]
-    approved = {item["id"]: item["summary"] for item in candidates}
+    approved = {item["id"] for item in candidates}
     try:
         selected_id = select_explanation({
             "signal": "TRUST_REGISTERED",
@@ -19,7 +19,9 @@ def explain_trust(evidence, select_explanation=None):
             "candidates": candidates,
         })
     except Exception:
-        return evidence[0]["summary"]
+        return evidence
     if not isinstance(selected_id, str):
-        return evidence[0]["summary"]
-    return approved.get(selected_id, evidence[0]["summary"])
+        return evidence
+    if selected_id not in approved:
+        return evidence
+    return sorted(evidence, key=lambda item: item["id"] != selected_id)

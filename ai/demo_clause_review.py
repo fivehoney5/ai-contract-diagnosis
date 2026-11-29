@@ -1,12 +1,13 @@
 """Return a review suggestion for one structured, synthetic clause scenario."""
 import argparse
 import json
+import sys
 
 SOURCE = {
     "id": "guide:moj:standard-lease-security-interest",
-    "title": "법무부 · 주택임대차 표준계약서",
-    "url": "https://www.moj.go.kr/bbs/cppb/32/569781/artclView.do",
-    "summary": "표준계약서 특약에는 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 담보권 설정을 제한하는 예시가 있습니다.",
+    "title": "법무부 · 주택임대차 표준계약서 2쪽",
+    "url": "https://www.immigration.go.kr/bbs/moj/118/452786/download.do#page=2",
+    "summary": "표준계약서 기본특약 ①에는 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 담보권 설정을 제한하는 예시가 있습니다.",
     "text_type": "paraphrase",
 }
 
@@ -22,6 +23,7 @@ def review_demo_clause(scenario):
     if scenario == "balance_only":
         result["suggestion"] = {
             "label": "검토용 예시 문구",
+            "notice": "참고용 예시이며 법률 자문이 아닙니다.",
             "text": "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다.",
         }
         result["evidence"] = [SOURCE.copy()]
@@ -32,4 +34,5 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario", choices=SCENARIOS)
     args = parser.parse_args()
-    print(json.dumps(review_demo_clause(args.scenario), ensure_ascii=True, indent=2))
+    result = json.dumps(review_demo_clause(args.scenario), ensure_ascii=False, indent=2)
+    sys.stdout.buffer.write((result + "\n").encode("utf-8"))
