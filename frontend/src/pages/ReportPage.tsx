@@ -105,6 +105,10 @@ function Report({ record }: { record: AnalysisRecord }) {
             )}
           </dl>
           <p className="report__summary">{SUMMARY[r.grade]}</p>
+          <p className="report__disclaimer" role="note">
+            <strong>참고용 진단이에요.</strong> 올려 주신 서류와 공공 데이터로 계산한 결과이며 법적 판단이 아니에요. 계약 전에
+            공인중개사나 법률 전문가에게 꼭 확인받으세요.
+          </p>
         </div>
         <GradeSeal grade={r.grade} />
       </header>
