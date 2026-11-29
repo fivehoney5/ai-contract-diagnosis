@@ -318,10 +318,29 @@ function SpecialTermsSection({
   )
 }
 
+// 기본특약 번호. 서버는 no를 1-6 정수로 주고 본문에서 ①을 떼지만, 문자열·원문자로 와도 같은 번호로 본다.
+const CIRCLED = '①②③④⑤⑥⑦⑧⑨⑩'
+
+function termNo(no: number | string | null | undefined): number | null {
+  if (typeof no === 'number') return Number.isFinite(no) ? no : null
+  if (typeof no !== 'string') return null
+  const s = no.trim()
+  const circled = CIRCLED.indexOf(s.charAt(0))
+  if (circled >= 0) return circled + 1
+  const n = Number.parseInt(s, 10)
+  return Number.isNaN(n) ? null : n
+}
+
+/** 본문 앞에 남은 원문자 번호를 지운다. 번호는 목록에서 한 번만 보여 준다. */
+function stripCircled(text: string): string {
+  return text.replace(new RegExp(`^\\s*[${CIRCLED}]\\s*`), '')
+}
+
 function TermsBody({ terms }: { terms: SpecialTerms }) {
   const base = terms.base_terms ?? []
   const custom = terms.custom_terms ?? []
   const checkItems = terms.check_items ?? []
+  const checkNos = new Set(checkItems.map((c) => termNo(c.no)).filter((n): n is number => n !== null))
   const st = terms.section_status
   const hasStructured = base.length > 0 || custom.length > 0 || terms.custom_terms_text !== undefined
 
@@ -342,18 +361,35 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
             ) : base.length === 0 ? (
               <p className="side-note">기본특약이 없는 양식이에요.</p>
             ) : (
-              <ol className="terms__list">
-                {base.map((t) => (
-                  <li key={String(t.no)}>
-                    <p className="doc-text">{t.text}</p>
-                    {t.choice_status === 'selected' && t.choice && <span className="tag tag--safe">선택: {t.choice}</span>}
-                    {t.choice_status === 'none_selected' && <span className="tag tag--caution">선택한 칸 없음</span>}
-                    {t.choice_status === 'unreadable' && (
-                      <span className="tag tag--caution">체크 표시를 읽지 못함, 원본에서 확인</span>
-                    )}
-                    {t.note && <p className="side-note">{t.note}</p>}
-                  </li>
-                ))}
+              <ol className="terms__list terms__list--base">
+                {base.map((t, i) => {
+                  const n = termNo(t.no)
+                  // check_items에 있는 번호(④⑤, 곧 ⑥)는 판정하지 않는 안내 항목이라 선택 태그를 붙이지 않는다.
+                  // 내용은 아래 「원본에서 확인할 항목」에 한 번만 보여 준다 (docs/analysis-result.md 팀 합의).
+                  const isCheckItem = n !== null && checkNos.has(n)
+                  return (
+                    <li key={`${t.no ?? 'x'}-${i}`}>
+                      <p className="doc-text">
+                        {n !== null && <span className="terms__no">{CIRCLED[n - 1] ?? `${n}.`}</span>}
+                        {stripCircled(t.text)}
+                      </p>
+                      {isCheckItem ? (
+                        <span className="tag tag--hold">아래 「원본에서 확인할 항목」 참고</span>
+                      ) : (
+                        <>
+                          {t.choice_status === 'selected' && t.choice && (
+                            <span className="tag tag--safe">선택: {t.choice}</span>
+                          )}
+                          {t.choice_status === 'none_selected' && <span className="tag tag--caution">선택한 칸 없음</span>}
+                          {t.choice_status === 'unreadable' && (
+                            <span className="tag tag--caution">체크 표시를 읽지 못함, 원본에서 확인</span>
+                          )}
+                        </>
+                      )}
+                      {t.note && <p className="side-note">{t.note}</p>}
+                    </li>
+                  )
+                })}
               </ol>
             )}
           </div>

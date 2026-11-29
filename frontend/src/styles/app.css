@@ -1713,6 +1713,15 @@ a {
   flex-direction: column;
   gap: var(--space-3);
 }
+/* 기본특약은 ①-⑥ 원문자를 직접 붙이므로 목록 번호(1.)를 숨긴다 */
+.terms__list--base {
+  list-style: none;
+  padding-left: 0;
+}
+.terms__no {
+  margin-right: 0.4em;
+  font-weight: 600;
+}
 .terms__list .tag {
   display: inline-block;
   margin-top: var(--space-1);
