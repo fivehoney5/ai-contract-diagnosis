@@ -73,7 +73,8 @@ function Report({ record }: { record: AnalysisRecord }) {
   const checks = r.flags.filter((f) => f.level === '확인필요')
   // AI 모듈이 붙인 설명 카드. 신호 코드로 찾아 붙이고, 예전 결과처럼 없으면 기본 문구로 보여 준다
   const cards = new Map((r.report_cards ?? []).map((c) => [c.code, c]))
-  const missing = r.data_status.items.filter((i) => i.status !== 'ok')
+  // 판단보류 이유: 시세·등기부만. 특약은 못 읽거나 안 올려도 전체 등급을 바꾸지 않는다 (docs/analysis-result.md 특약 표시)
+  const missing = r.data_status.items.filter((i) => i.status !== 'ok' && i.part !== 'special_terms')
   const priceItem = r.data_status.items.find((i) => i.part === 'price')
 
   return (
@@ -274,7 +275,8 @@ function Report({ record }: { record: AnalysisRecord }) {
 
 function statusLabel(i: DataStatusItem): string {
   if (i.status === 'ok') return '읽음'
-  if (i.status === 'not_provided') return '안 올림'
+  // 시세는 사용자가 올리는 자료가 아니라 서버가 계산하는 값이다
+  if (i.status === 'not_provided') return i.part === 'price' ? '계산 안 함' : '안 올림'
   return i.reason_code ? (REASON_LABEL[i.reason_code] ?? '실패') : '실패'
 }
 

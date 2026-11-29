@@ -1582,6 +1582,16 @@ a {
   font-size: 0.8125rem;
   letter-spacing: 0;
 }
+/* 작은 도장에서 세 글자 이상(판단보류)은 두 줄로 나눠 안쪽 원 안에 넣는다 */
+.seal__text--two {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.seal--sm .seal__text--two {
+  font-size: 0.6875rem;
+  line-height: 1.1;
+}
 .seal--sm .seal__ring {
   stroke-width: 7;
 }
