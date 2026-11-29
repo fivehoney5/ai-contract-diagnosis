@@ -4,6 +4,9 @@ import sys
 
 from .registry_evidence import (
     load_registry_guides,
+    load_restriction_guides,
+    load_lease_right_guides,
+    search_lease_right_guides,
     load_trust_guides,
     search_registry_guides,
     search_restriction_guides,
@@ -71,7 +74,7 @@ def build_trust_card(flag, evidence):
     }
 
 
-def build_report(analysis, *, registry_guides=None, trust_guides=None):
+def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None):
     cards = []
     seen = set()
     for flag in analysis.get("flags", []):
@@ -85,13 +88,29 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None):
             guides = load_registry_guides() if registry_guides is None else registry_guides
             cards.append(build_registry_card(flag, search_registry_guides(guides)))
         elif code == "OWNERSHIP_RESTRICTED":
-            evidence = search_restriction_guides()
+            guides = load_restriction_guides() if restriction_guides is None else restriction_guides
+            evidence = search_restriction_guides(guides)
+            count = flag.get("value")
+            description = "분석한 등기부에서 소유권을 제한하는 등기 항목이 확인됐어요."
+            if type(count) is int and count > 0:
+                description = f"분석한 등기부에서 소유권을 제한하는 등기 항목이 {count}건 확인됐어요."
             cards.append({
                 "code": code,
                 "level": flag["level"],
                 "title": "소유권 제한 등기 확인",
-                "description": "분석한 등기부에서 소유권을 제한하는 등기 항목이 확인됐어요.",
+                "description": description,
                 "actions": ["최신 등기부 갑구에서 해당 등기의 종류와 현재 상태를 확인해 주세요."],
+                "evidence": evidence,
+            })
+        elif code == "LEASE_RIGHT_REGISTERED":
+            guides = load_lease_right_guides() if lease_right_guides is None else lease_right_guides
+            evidence = search_lease_right_guides(guides)
+            cards.append({
+                "code": code,
+                "level": flag["level"],
+                "title": "임차권등기 확인",
+                "description": "분석한 등기부에서 임차권등기가 확인됐어요.",
+                "actions": ["최신 등기부 을구에서 임차권등기의 현재 상태와 설정 경위를 확인해 주세요."],
                 "evidence": evidence,
             })
         elif code == "TRUST_REGISTERED":
