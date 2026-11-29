@@ -70,6 +70,8 @@ function Report({ record }: { record: AnalysisRecord }) {
   const reg = r.registry_summary
   const signals = r.flags.filter((f) => f.level !== '확인필요')
   const checks = r.flags.filter((f) => f.level === '확인필요')
+  // AI 모듈이 붙인 설명 카드. 신호 코드로 찾아 붙이고, 예전 결과처럼 없으면 기본 문구로 보여 준다
+  const cards = new Map((r.report_cards ?? []).map((c) => [c.code, c]))
   const missing = r.data_status.items.filter((i) => i.status !== 'ok')
   const priceItem = r.data_status.items.find((i) => i.part === 'price')
 
@@ -143,7 +145,7 @@ function Report({ record }: { record: AnalysisRecord }) {
             ) : (
               <div className="stack">
                 {signals.map((f) => (
-                  <FlagView key={f.code} flag={f} />
+                  <FlagView key={f.code} flag={f} card={cards.get(f.code)} />
                 ))}
               </div>
             )}
@@ -155,7 +157,7 @@ function Report({ record }: { record: AnalysisRecord }) {
               <p className="section-lede">서류만으로는 알 수 없어 직접 확인해야 하는 항목이에요. 등급에는 넣지 않았어요.</p>
               <div className="stack">
                 {checks.map((f) => (
-                  <FlagView key={f.code} flag={f} />
+                  <FlagView key={f.code} flag={f} card={cards.get(f.code)} />
                 ))}
               </div>
             </section>
@@ -304,6 +306,7 @@ function SpecialTermsSection({ terms, contractPages }: { terms: SpecialTerms | n
 function TermsBody({ terms }: { terms: SpecialTerms }) {
   const base = terms.base_terms ?? []
   const custom = terms.custom_terms ?? []
+  const checkItems = terms.check_items ?? []
   const st = terms.section_status
   const hasStructured = base.length > 0 || custom.length > 0 || terms.custom_terms_text !== undefined
 
@@ -330,13 +333,27 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
                     <p className="doc-text">{t.text}</p>
                     {t.choice_status === 'selected' && t.choice && <span className="tag tag--safe">선택: {t.choice}</span>}
                     {t.choice_status === 'none_selected' && <span className="tag tag--caution">선택한 칸 없음</span>}
-                    {t.choice_status === 'unreadable' && <span className="tag tag--caution">선택 여부를 읽지 못함</span>}
+                    {t.choice_status === 'unreadable' && (
+                      <span className="tag tag--caution">체크 표시를 읽지 못함, 원본에서 확인</span>
+                    )}
                     {t.note && <p className="side-note">{t.note}</p>}
                   </li>
                 ))}
               </ol>
             )}
           </div>
+
+          {checkItems.length > 0 && (
+            <div className="terms__block terms__block--check">
+              <h3>원본에서 확인할 항목</h3>
+              <p className="side-note">자동 판정이나 등급에는 쓰지 않아요. 계약서 원본을 보고 직접 확인해 주세요.</p>
+              <ul className="check-items">
+                {checkItems.map((c) => (
+                  <li key={String(c.no)}>{c.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           <div className="terms__block">
             <h3>※ 기타 (당사자가 직접 쓴 특약)</h3>

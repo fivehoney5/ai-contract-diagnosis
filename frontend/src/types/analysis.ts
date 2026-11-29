@@ -64,7 +64,46 @@ export interface Flag {
 }
 
 export type SectionStatus = 'read' | 'empty' | 'failed'
-export type ChoiceStatus = 'selected' | 'none_selected' | 'unreadable' | 'not_applicable'
+export type ChoiceStatus = 'selected' | 'none_selected' | 'unreadable' | 'not_applicable' | 'not_found'
+
+/** 원본에서 확인할 항목 (④ 분쟁조정 동의, ⑤ 철거·재건축 계획). 등급에는 쓰지 않는 안내 */
+export interface CheckItem {
+  no: number | string
+  topic: string
+  choice?: string | null
+  choice_status: ChoiceStatus
+  /** 화면에 그대로 보여 줄 안내 문구 */
+  message: string
+}
+
+export interface TermsMasking {
+  counts?: Record<string, number>
+  residual_risks?: string[]
+  /** 외부 LLM으로 보낼 때 가리는 상세 주소 개수 */
+  external_address_masked?: number
+  is_demo_data?: boolean
+  external_send_blocked_by?: 'REAL_DOCUMENT' | 'RESIDUAL_RISK' | null
+}
+
+/** 리포트 카드의 공개 근거 (ai/registry_evidence.py) */
+export interface CardEvidence {
+  id: string
+  title: string
+  url: string
+  summary: string
+  /** paraphrase면 원문을 요약한 문장 */
+  text_type: string
+}
+
+/** AI 모듈이 신호마다 붙이는 설명 카드 (ai/report_cards.py) */
+export interface ReportCard {
+  code: string
+  level: FlagLevel
+  title: string
+  description: string
+  actions: string[]
+  evidence: CardEvidence[]
+}
 
 export interface BaseTerm {
   no: number | string
@@ -88,6 +127,9 @@ export interface SpecialTerms {
   section_status: { base_terms: SectionStatus; custom_terms: SectionStatus }
   form?: 'standard_2023' | 'unknown'
   base_terms?: BaseTerm[]
+  /** 표준계약서가 아니면 빈 목록, 추출에 실패하면 없음 */
+  check_items?: CheckItem[]
+  masking?: TermsMasking
   custom_terms?: CustomTerm[]
   custom_terms_text?: string | null
   warnings?: string[]
@@ -103,6 +145,8 @@ export interface AnalysisResult {
   registry_summary: RegistrySummary | null
   flags: Flag[]
   special_terms: SpecialTerms | null
+  /** 서버가 저장 전에 붙인다. 예전 결과에는 없으므로 빈 목록으로 다룬다 */
+  report_cards?: ReportCard[]
 }
 
 export interface InputSummary {
