@@ -2,7 +2,7 @@
 import json
 import sys
 
-from .grounded_explanation import explain_trust
+from .grounded_explanation import rank_trust_evidence
 from .registry_evidence import (
     load_registry_guides,
     load_restriction_guides,
@@ -63,9 +63,9 @@ def build_registry_card(flag, evidence):
 
 def build_trust_card(flag, evidence, select_explanation=None):
     description = "분석한 등기부에서 신탁등기가 확인됐어요."
-    explanation = explain_trust(evidence, select_explanation)
-    if explanation:
-        description += f" {explanation}"
+    evidence = rank_trust_evidence(evidence, select_explanation)
+    if evidence:
+        description += f" {evidence[0]['summary']}"
     return {
         "code": flag["code"],
         "level": flag["level"],
