@@ -97,6 +97,8 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 | `API_UNAVAILABLE` | 연결 실패, 서버 오류, 인증키 오류, `.env`에 키 없음 | 없음 (`detail`은 `null`) |
 | `PARSE_FAILED` | API 응답이 XML이 아니라 읽지 못함 | 없음 (`detail`은 `null`) |
 
+`API_UNAVAILABLE`·`PARSE_FAILED`이면 `reason`에는 사용자용 문장만 넣습니다("실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요." / "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."). `API 오류 [04] HTTP_ERROR` 같은 원문은 `reason_detail`과 로그(`logging` 경고)에만 남깁니다.
+
 세부 코드 뜻:
 
 | 코드 | 뜻 |
@@ -114,7 +116,7 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 | code | level | 언제 |
 | --- | --- | --- |
 | `NO_BUILDING_TRADES` | 주의 | 신축인데 같은 건물 거래가 없음 (`value` 0, `threshold` 1) |
-| `PRICE_INFLATION_SUSPECTED` | 주의 (임시) | 신축 ㎡당 가격이 같은 동 비슷한 면적·연식 거래보다 30% 넘게 높음 (`value`는 초과 비율) |
+| `PRICE_INFLATION_SUSPECTED` | 주의 (11/29 팀 확정) | 신축 ㎡당 가격이 같은 동 비슷한 면적·연식 거래보다 30% 넘게 높음 (`value`는 초과 비율) |
 | `NON_RESIDENTIAL` | 주의 (임시) | 건축물대장 주용도 또는 해당 호 용도가 주거용이 아님 |
 | `UNIT_PURPOSE_CHECK_NEEDED` | 확인필요 | `ho_nm`으로 조회한 같은 호수가 여러 건(보통 다른 동)이고 주거용 여부가 갈림. 첫 결과로 판정하지 않음. `dong_nm`을 넣으면 해결 |
 | `VIOLATION_BUILDING_CHECK_NEEDED` | 확인필요 | 항상. 공공데이터 API에는 위반건축물 항목이 없어 열람본으로 확인해야 함 |

@@ -47,7 +47,7 @@ result = build_analysis_result(..., special_terms=terms)
 | `base_terms[]` | 기본특약. `no`(1-6), `text`, `note`(④ 아래 ※ 안내처럼 따로 줄에 있는 안내), `choice`, `choice_status` |
 | `section_status` | 구역별 상태 `{"base_terms": ..., "custom_terms": ...}`. `read`(읽음) / `empty`(비어 있음) / `failed`(추출 실패). 아래 표 |
 | `custom_marker_found` | `※ 기타` 표시를 찾았는지 |
-| `custom_terms[]` | 직접 쓴 특약. `no`, `text`. 번호(1. 2. …)로 나누고, 번호가 없으면 문장 끝(…다.)에서 나눔 |
+| `custom_terms[]` | 직접 쓴 특약. `no`(번호), `text`(번호를 뺀 본문). 번호(1. 2. …)로 나누고, 번호가 없으면 문장 끝(…다.)에서 나눔 |
 | `custom_terms_text` | 직접 쓴 특약만 이은 텍스트. 없으면 `null` |
 | `masked`, `masking.counts` | 마스킹 처리를 했는지, 종류별로 가린 개수 |
 | `external_send_allowed`, `masking.residual_risks` | 외부 LLM에 보내도 되는지, 마스킹 뒤에도 남은 위험(`ADDRESS`, `POSSIBLE_NAME`). 아래 "외부 전송" 참고 |
@@ -84,12 +84,12 @@ OCR 실패가 "특약 없음"으로 보이지 않도록 직접 쓴 특약은 확
 
 ### 원본에서 확인할 항목 (`check_items`)
 
-④ 분쟁조정위원회 조정 동의, ⑤ 철거·재건축 계획은 자동 위험 신호(`flags`)와 등급에 쓰지 않고 안내로만 내보냅니다(팀 합의). 표준계약서가 아니면 빈 목록입니다.
+④ 분쟁조정위원회 조정 동의, ⑤ 철거·재건축 계획, ⑥ 상세주소 부여 신청 동의는 자동 위험 신호(`flags`)와 등급에 쓰지 않고 안내로만 내보냅니다(팀 합의). 표준계약서가 아니면 빈 목록입니다.
 
 | 필드 | 뜻 |
 | --- | --- |
-| `no` | 4 또는 5 |
-| `topic` | `분쟁조정위원회 조정 동의 여부`, `철거·재건축 계획 유무` |
+| `no` | 4, 5, 6 |
+| `topic` | `분쟁조정위원회 조정 동의 여부`, `철거·재건축 계획 유무`, `상세주소 부여 신청 동의 여부` |
 | `choice`, `choice_status` | 기본특약과 같음. 항목을 못 찾으면 `choice_status: "not_found"` |
 | `message` | 화면에 그대로 보여 줄 안내 문구. 예: `④ 분쟁조정위원회 조정 동의 여부: 사진에서는 체크 표시를 읽을 수 없습니다. 원본 계약서에서 직접 확인하세요.` |
 

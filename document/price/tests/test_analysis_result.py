@@ -134,6 +134,21 @@ class FailureCodeTests(unittest.TestCase):
         self.assertIsNone(r["price_card"]["estimated_price"])
         self.assertIsNone(r["detail"])
         self.assertEqual(r["flags"][-1]["code"], "VIOLATION_BUILDING_CHECK_NEEDED")
+        # 시연 전 정리: 원문 오류는 화면용 reason에 넣지 않고 reason_detail에만 둔다
+        item = r["data_status_item"]
+        self.assertEqual(item["reason"], "실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+        self.assertNotIn("API 오류", item["reason"])
+        self.assertIn("10초 안에 응답이 없었습니다", item["reason_detail"])
+
+    def test_http_error_not_shown_to_user(self):
+        def http_err(*a, **kw):
+            raise RTMSApiError("API 오류 [04] HTTP_ERROR / HTTP 에러")
+
+        item = run(fetcher=http_err)["data_status_item"]
+        self.assertEqual(item["reason_code"], API_UNAVAILABLE)
+        self.assertNotIn("HTTP", item["reason"])
+        self.assertNotIn("[04]", item["reason"])
+        self.assertEqual(item["reason_detail"], "API 오류 [04] HTTP_ERROR / HTTP 에러")
 
     def test_missing_key_is_api_unavailable(self):
         def no_key(*a, **kw):
@@ -141,7 +156,8 @@ class FailureCodeTests(unittest.TestCase):
 
         r = run(fetcher=no_key)
         self.assertEqual(r["data_status_item"]["reason_code"], API_UNAVAILABLE)
-        self.assertIn("PUBLIC_DATA_API_KEY", r["data_status_item"]["reason"])
+        self.assertNotIn("PUBLIC_DATA_API_KEY", r["data_status_item"]["reason"])  # 키 이름은 화면에 내보내지 않음
+        self.assertIn("PUBLIC_DATA_API_KEY", r["data_status_item"]["reason_detail"])
 
     def test_parse_failed_when_response_is_not_xml(self):
         class Resp:

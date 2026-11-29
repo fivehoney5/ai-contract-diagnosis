@@ -56,7 +56,7 @@ GUIDE_PHRASES = (
 LOW_OCR_SCORE = 0.80
 
 # 원본에서 직접 확인하라고 안내만 하는 기본특약 (팀 합의: 자동 위험 신호·등급에는 쓰지 않는다)
-CHECK_ITEM_TOPICS = {4: "분쟁조정위원회 조정 동의 여부", 5: "철거·재건축 계획 유무"}
+CHECK_ITEM_TOPICS = {4: "분쟁조정위원회 조정 동의 여부", 5: "철거·재건축 계획 유무", 6: "상세주소 부여 신청 동의 여부"}
 
 PARSE_FAILED = "PARSE_FAILED"
 
@@ -168,7 +168,7 @@ def split_base_terms(lines: list[Line], *, checkbox_readable: bool = True) -> li
 
 
 def build_check_items(base_terms: list[dict], is_standard: bool) -> list[dict]:
-    """④ 분쟁조정 동의·⑤ 재건축 계획을 "원본에서 확인할 항목"으로 만든다. 표준계약서가 아니면 빈 목록.
+    """④ 분쟁조정 동의·⑤ 재건축 계획·⑥ 상세주소 부여 동의를 "원본에서 확인할 항목"으로 만든다. 표준계약서가 아니면 빈 목록.
 
     체크박스를 읽었어도 판정하지 않고 안내 문구만 만든다. 사진·스캔은 체크 표시를 읽을 수 없다고 안내한다.
     """
@@ -236,8 +236,15 @@ def split_custom_terms(lines: list[str]) -> list[dict]:
                 nos.append(None)
     out = []
     for i, (g, no) in enumerate(zip(groups, nos), start=1):
+        # 번호("1.", "(2)", "-")는 no 칸에만 둔다. text에 남기면 화면에 "1. 1.임차인은…"처럼 두 번 보인다
+        g = [CUSTOM_NO_RE.sub("", g[0], count=1)] + g[1:] if numbered else g
         out.append({"no": no if no is not None else i, "text": join_lines(g)})
     return out
+
+
+def numbered_text(term: dict) -> str:
+    """section_text·custom_terms_text에 쓰는 "번호. 본문" 한 줄."""
+    return f"{term['no']}. {term['text']}"
 
 
 def extract_special_terms(lines: list[Line]) -> dict:
@@ -284,7 +291,7 @@ def extract_special_terms(lines: list[Line]) -> dict:
             section_lines.append(t["note"])
     if marker is not None:
         section_lines.append("※ 기타")
-    section_lines += [c["text"] for c in custom_terms]
+    section_lines += [numbered_text(c) for c in custom_terms]
 
     scores = [ln.score for ln in body if ln.score is not None]
     ocr_score = round(sum(scores) / len(scores), 4) if scores else None
@@ -316,7 +323,7 @@ def extract_special_terms(lines: list[Line]) -> dict:
         "check_items": build_check_items(base_terms, is_standard),
         "custom_marker_found": marker is not None,
         "custom_terms": custom_terms,
-        "custom_terms_text": "\n".join(c["text"] for c in custom_terms) or None,
+        "custom_terms_text": "\n".join(numbered_text(c) for c in custom_terms) or None,
         "ocr_score": ocr_score,
         "warnings": warnings,
     }

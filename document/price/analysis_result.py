@@ -13,6 +13,7 @@
 
 from __future__ import annotations
 
+import logging
 from datetime import date
 
 from .building_register import CHECK_UNIT_PURPOSE, CHECK_VIOLATION, FLAG_NON_RESIDENTIAL, parse_jibun
@@ -54,9 +55,15 @@ REASON_CODE_MAP = {
 
 CONFIDENCE_KO = {"high": "높음", "medium": "중간", "low": "낮음"}
 
-# 신호 level (임시, 팀 확인 필요: NON_RESIDENTIAL, PRICE_INFLATION_SUSPECTED)
+# 신호 level (NON_RESIDENTIAL은 임시·팀 확인 필요, PRICE_INFLATION_SUSPECTED 30% 초과 주의는 11/29 팀 확정)
 LEVEL_CAUTION = "주의"
 LEVEL_CHECK = "확인필요"
+
+log = logging.getLogger(__name__)
+
+# 실거래가 조회 실패 시 사용자에게 보여 줄 문장 (원문 오류 코드는 reason_detail과 로그에만)
+PRICE_API_UNAVAILABLE_MSG = "실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
+PRICE_PARSE_FAILED_MSG = "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 VIOLATION_SOURCE = "공공데이터 건축물대장 API에 위반건축물 항목 없음, 건축물대장 열람본 확인 필요"
 
@@ -160,6 +167,8 @@ def build_price_result(
 
     if failure is not None:
         status_item = {"part": "price", "status": "failed", "reason_code": failure[0], "reason": failure[1]}
+        if len(failure) > 2:  # 원문 오류(로그·디버그용). 화면에는 reason만 쓴다
+            status_item["reason_detail"] = failure[2]
     elif price is None:
         status_item = {
             "part": "price", "status": "failed",
@@ -259,10 +268,10 @@ def analyze_price(
     common["data_source"], common["cache_note"] = summarize_events(events)
     common["data_saved_at"] = cache_saved_at(events)
 
-    if isinstance(error, RTMSParseError):
-        return build_price_result(None, failure=(PARSE_FAILED, f"실거래가 응답을 읽지 못했습니다: {error}"), **common)
-    if isinstance(error, RTMSApiError):
-        return build_price_result(None, failure=(API_UNAVAILABLE, f"실거래가 조회 실패: {error}"), **common)
     if error is not None:
-        return build_price_result(None, failure=(API_UNAVAILABLE, str(error)), **common)
+        # 원문 오류("API 오류 [04] HTTP_ERROR" 등)는 화면에 내보내지 않고 로그와 reason_detail에만 둔다
+        log.warning("실거래가 조회 실패 (%s): %s", type(error).__name__, error)
+        if isinstance(error, RTMSParseError):
+            return build_price_result(None, failure=(PARSE_FAILED, PRICE_PARSE_FAILED_MSG, str(error)), **common)
+        return build_price_result(None, failure=(API_UNAVAILABLE, PRICE_API_UNAVAILABLE_MSG, str(error)), **common)
     return build_price_result(est, **common)

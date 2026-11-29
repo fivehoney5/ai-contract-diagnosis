@@ -29,6 +29,8 @@
 | `data_status.overall` | `complete` 또는 `incomplete` (하나라도 실패하면 incomplete) |
 | `data_status.items[]` | 부분별 상태. `part`는 `price`, `registry`, `special_terms`, `status`는 `ok`, `failed`, `not_provided` |
 | `data_status.items[].reason_code` | 실패 코드. `ADDRESS_NOT_FOUND`, `NO_TRADES`, `API_UNAVAILABLE`, `PARSE_FAILED` |
+| `data_status.items[].reason` | 화면에 보여 줄 실패 이유 문장. `price`가 `API_UNAVAILABLE`이면 `"실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."`처럼 원문 오류 코드 없이 씀 |
+| `data_status.items[].reason_detail` | `price` 실거래가 조회 실패(`API_UNAVAILABLE`, `PARSE_FAILED`)일 때만. 원문 오류(예: `API 오류 [04] HTTP_ERROR / HTTP 에러`). 로그·디버그용이라 화면에 쓰지 않음 |
 | `data_status.items[].data_source` | `price` 항목만. 공공 API(실거래가·건축물대장) 응답을 어디서 받았는지. `api`(새로 조회, 일부만 캐시여도 api), `cache`(모두 만료 전 캐시), `stale_cache`(API가 실패해 만료된 저장본 사용), API를 부르지 않았으면 `null`. `stale_cache`이고 `status`가 `ok`이면 `reason`에 저장 시각 안내 문장이 들어갑니다. 화면 안내는 `stale_cache`일 때만 띄웁니다 (`cache`는 만료 전이라 사실상 최신). 만료 후 30일이 넘은 저장본은 쓰지 않고 `failed`(`API_UNAVAILABLE`)가 됩니다 |
 | `data_status.items[].data_saved_at` | `price` 항목만. `cache`·`stale_cache`일 때 사용한 캐시 데이터의 저장 시각(여러 건이면 가장 오래된 것). ISO 8601, `+09:00` (예: `"2026-11-20T14:30:00+09:00"`). `api`·`null`이면 `null`. 화면 날짜 표시는 `reason` 문장 대신 이 값을 씁니다 |
 | `property.housing_type` | 주택 유형. `아파트`, `오피스텔`, `연립다세대` |
@@ -57,9 +59,9 @@
 | `special_terms.page` | 특약 칸이 시작하는 쪽 |
 | `special_terms.form` | `standard_2023`(2023.10 개정 표준계약서 기본특약 확인) 또는 `unknown`. 성공일 때만 |
 | `special_terms.base_terms[]` | 양식에 인쇄된 기본특약 ①-⑥. `no`, `text`, `note`, `choice`(체크박스 선택), `choice_status`(`selected`, `none_selected`, `unreadable`, `not_applicable`). 사진·스캔으로 읽으면 체크박스는 항상 `unreadable`. 성공일 때만 |
-| `special_terms.check_items[]` | 원본에서 확인할 항목. ④ 분쟁조정 동의, ⑤ 철거·재건축 계획. `no`, `topic`, `choice`, `choice_status`(위 값 또는 `not_found`), `message`(화면에 그대로 보여 줄 안내). 위험 신호·등급에는 쓰지 않으므로 화면에서는 경고가 아니라 "원본에서 확인할 항목" 안내로 표시. 표준계약서가 아니면 빈 목록. 특약 추출에 실패하면 필드 없음 |
-| `special_terms.custom_terms[]` | `※ 기타` 아래 당사자가 직접 쓴 특약. `no`, `text`. AI 모듈의 특약 검토 대상. 성공일 때만 |
-| `special_terms.custom_terms_text` | 직접 쓴 특약만 이은 텍스트. 없으면 `null`. 성공일 때만 |
+| `special_terms.check_items[]` | 원본에서 확인할 항목. ④ 분쟁조정 동의, ⑤ 철거·재건축 계획, ⑥ 상세주소 부여 신청 동의. `no`, `topic`, `choice`, `choice_status`(위 값 또는 `not_found`), `message`(화면에 그대로 보여 줄 안내). 위험 신호·등급에는 쓰지 않으므로 화면에서는 경고가 아니라 "원본에서 확인할 항목" 안내로 표시. 표준계약서가 아니면 빈 목록. 특약 추출에 실패하면 필드 없음 |
+| `special_terms.custom_terms[]` | `※ 기타` 아래 당사자가 직접 쓴 특약. `no`(번호), `text`(번호를 뺀 본문. 화면에서 번호는 `no`로 붙임). AI 모듈의 특약 검토 대상. 성공일 때만 |
+| `special_terms.custom_terms_text` | 직접 쓴 특약만 이은 텍스트. 줄마다 `"1. 본문"` 모양. 없으면 `null`. 성공일 때만 |
 | `special_terms.section_status` | 구역별 상태. `base_terms`(기본특약 ①-⑥), `custom_terms`(※ 기타). 값은 `read`(읽음), `empty`(비어 있음), `failed`(추출 실패). 추출에 실패하면 둘 다 `failed` |
 | `special_terms.warnings[]` | `CUSTOM_MARKER_NOT_FOUND`, `BASE_TERMS_INCOMPLETE`, `NO_CUSTOM_TERMS`, `LOW_OCR_CONFIDENCE`, `END_MARKER_NOT_FOUND`. 자세한 뜻은 [document/contract](../document/contract/README.md). 성공일 때만 |
 

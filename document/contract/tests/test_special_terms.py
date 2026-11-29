@@ -56,11 +56,14 @@ class ExtractTest(unittest.TestCase):
         # 글자 단위 줄바꿈은 붙여 쓴다
         self.assertIn("위 약정일자의 다음날까지", r["base_terms"][0]["text"])
         self.assertEqual([c["no"] for c in r["custom_terms"]], [1, 2])
-        self.assertEqual(r["custom_terms"][1]["text"], "2. 보증금은 새 임차인이 들어온 뒤에 돌려주며, 반환을 최대 6 개월까지 미룰 수 있다.")
+        self.assertEqual(r["custom_terms"][1]["text"], "보증금은 새 임차인이 들어온 뒤에 돌려주며, 반환을 최대 6 개월까지 미룰 수 있다.")
         # 서명란·쪽 번호는 들어가지 않는다
         self.assertNotIn("본 계약을", r["section_text"])
         self.assertNotIn("2 / 4", r["section_text"])
         self.assertIn("※ 기타\n1. 임차인은", r["section_text"])
+        # 번호는 no 칸에만 두고 text에서는 뗀다 (화면에 "1. 1.임차인은"처럼 두 번 보이지 않게)
+        self.assertEqual([(c["no"], c["text"][:4]) for c in r["custom_terms"]], [(1, "임차인은"), (2, "보증금은")])
+        self.assertTrue(r["custom_terms_text"].startswith("1. 임차인은"))
 
     def test_note_and_choices(self):
         r = extract_special_terms(as_lines(STANDARD_LINES))
@@ -88,10 +91,13 @@ class ExtractTest(unittest.TestCase):
     def test_check_items_pdf(self):
         r = extract_special_terms(as_lines(STANDARD_LINES))
         items = {c["no"]: c for c in r["check_items"]}
-        self.assertEqual(sorted(items), [4, 5])  # ④ 분쟁조정, ⑤ 재건축만 안내
+        self.assertEqual(sorted(items), [4, 5, 6])  # ④ 분쟁조정, ⑤ 재건축, ⑥ 상세주소 동의만 안내
         self.assertEqual((items[4]["choice"], items[4]["choice_status"]), ("미동의", "selected"))
         self.assertIn("'미동의' 칸이 체크", items[4]["message"])
         self.assertIn("원본 계약서", items[5]["message"])
+        # ⑥ 상세주소 동의도 안내로만 (팀 합의 추가). 표본은 아무것도 체크하지 않음
+        self.assertEqual((items[6]["topic"], items[6]["choice_status"]), ("상세주소 부여 신청 동의 여부", "none_selected"))
+        self.assertIn("⑥ 상세주소 부여 신청 동의 여부: 선택 표시가 없습니다", items[6]["message"])
 
     def test_check_items_photo(self):
         r = extract_special_terms(as_lines(STANDARD_LINES, score=0.95))
@@ -115,13 +121,13 @@ class ExtractTest(unittest.TestCase):
         item, block = special_terms_part({"extraction_status": "ok", **r, "masked": True})
         self.assertEqual(item["status"], "ok")
         self.assertEqual(special_terms_flags(block), [])
-        self.assertEqual([c["no"] for c in block["check_items"]], [4, 5])
+        self.assertEqual([c["no"] for c in block["check_items"]], [4, 5, 6])
 
     def test_marker_merged_with_first_custom_line(self):
         # 사진 OCR은 "※기타"와 첫 특약을 한 줄로 붙이기도 한다
         lines = STANDARD_LINES[:11] + ["※기타 1.임차인은 반려동물을 기르지 않는다."] + STANDARD_LINES[13:]
         r = extract_special_terms(as_lines(lines))
-        self.assertEqual(r["custom_terms"][0]["text"], "1.임차인은 반려동물을 기르지 않는다.")
+        self.assertEqual(r["custom_terms"][0]["text"], "임차인은 반려동물을 기르지 않는다.")
         self.assertEqual(len(r["custom_terms"]), 2)
 
     def test_base_terms_without_circled_numbers(self):
@@ -152,14 +158,14 @@ class ExtractTest(unittest.TestCase):
         ] + STANDARD_LINES[12:]
         r = extract_special_terms(as_lines(lines))
         self.assertEqual(len(r["custom_terms"]), 2)
-        self.assertTrue(r["custom_terms"][0]["text"].startswith("1. 임차인은"))
+        self.assertTrue(r["custom_terms"][0]["text"].startswith("임차인은"))
 
     def test_non_standard_contract(self):
         lines = ["임대차 계약서", "특약사항", "1. 애완동물 금지", "2. 관리비는 임차인이 낸다.", "서명 또는 날인"]
         r = extract_special_terms(as_lines(lines, page=1))
         self.assertEqual(r["form"], "unknown")
         self.assertEqual(r["base_terms"], [])
-        self.assertEqual([c["text"] for c in r["custom_terms"]], ["1. 애완동물 금지", "2. 관리비는 임차인이 낸다."])
+        self.assertEqual([c["text"] for c in r["custom_terms"]], ["애완동물 금지", "관리비는 임차인이 낸다."])
 
     def test_section_status_read(self):
         r = extract_special_terms(as_lines(STANDARD_LINES))
@@ -327,7 +333,9 @@ class SampleTest(unittest.TestCase):
         self.assertEqual(len(r["base_terms"]), len(base))
         self.assertEqual(len(r["custom_terms"]), len(self.exp["custom_terms"]))
         for got, want in zip(r["custom_terms"], self.exp["custom_terms"]):
-            ratio = difflib.SequenceMatcher(None, _n(got["text"]), _n(want["text"])).ratio()
+            # 번호는 no 칸에 있고 text에는 없다
+            want_text = re.sub(r"^\s*\d{1,2}[.)]\s*", "", want["text"])
+            ratio = difflib.SequenceMatcher(None, _n(got["text"]), _n(want_text)).ratio()
             self.assertGreaterEqual(ratio, 1.0 if exact else 0.95, got["text"])
 
     def test_pdf(self):
