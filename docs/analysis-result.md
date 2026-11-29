@@ -57,7 +57,7 @@
 | `special_terms.page` | 특약 칸이 시작하는 쪽 |
 | `special_terms.form` | `standard_2023`(2023.10 개정 표준계약서 기본특약 확인) 또는 `unknown`. 성공일 때만 |
 | `special_terms.base_terms[]` | 양식에 인쇄된 기본특약 ①-⑥. `no`, `text`, `note`, `choice`(체크박스 선택), `choice_status`(`selected`, `none_selected`, `unreadable`, `not_applicable`). 사진·스캔으로 읽으면 체크박스는 항상 `unreadable`. 성공일 때만 |
-| `special_terms.check_items[]` | 원본에서 확인할 항목. ④ 분쟁조정 동의, ⑤ 철거·재건축 계획. `no`, `topic`, `choice`, `choice_status`(위 값 또는 `not_found`), `message`(화면에 그대로 보여 줄 안내). 위험 신호·등급에는 쓰지 않으므로 화면에서는 경고가 아니라 "원본에서 확인할 항목" 안내로 표시. 표준계약서가 아니면 빈 목록. 특약 추출에 실패하면 필드 없음 |
+| `special_terms.check_items[]` | 원본에서 확인할 항목. ④ 분쟁조정 동의, ⑤ 철거·재건축 계획, ⑥ 상세주소 부여 신청 동의. `no`, `topic`, `choice`, `choice_status`(위 값 또는 `not_found`), `message`(화면에 그대로 보여 줄 안내). 위험 신호·등급에는 쓰지 않으므로 화면에서는 경고가 아니라 "원본에서 확인할 항목" 안내로 표시. 표준계약서가 아니면 빈 목록. 특약 추출에 실패하면 필드 없음 |
 | `special_terms.custom_terms[]` | `※ 기타` 아래 당사자가 직접 쓴 특약. `no`, `text`. AI 모듈의 특약 검토 대상. 성공일 때만 |
 | `special_terms.custom_terms_text` | 직접 쓴 특약만 이은 텍스트. 없으면 `null`. 성공일 때만 |
 | `special_terms.section_status` | 구역별 상태. `base_terms`(기본특약 ①-⑥), `custom_terms`(※ 기타). 값은 `read`(읽음), `empty`(비어 있음), `failed`(추출 실패). 추출에 실패하면 둘 다 `failed` |

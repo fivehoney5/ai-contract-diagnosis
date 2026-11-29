@@ -88,10 +88,13 @@ class ExtractTest(unittest.TestCase):
     def test_check_items_pdf(self):
         r = extract_special_terms(as_lines(STANDARD_LINES))
         items = {c["no"]: c for c in r["check_items"]}
-        self.assertEqual(sorted(items), [4, 5])  # ④ 분쟁조정, ⑤ 재건축만 안내
+        self.assertEqual(sorted(items), [4, 5, 6])  # ④ 분쟁조정, ⑤ 재건축, ⑥ 상세주소 동의만 안내
         self.assertEqual((items[4]["choice"], items[4]["choice_status"]), ("미동의", "selected"))
         self.assertIn("'미동의' 칸이 체크", items[4]["message"])
         self.assertIn("원본 계약서", items[5]["message"])
+        # ⑥ 상세주소 동의도 안내로만 (팀 합의 추가). 표본은 아무것도 체크하지 않음
+        self.assertEqual((items[6]["topic"], items[6]["choice_status"]), ("상세주소 부여 신청 동의 여부", "none_selected"))
+        self.assertIn("⑥ 상세주소 부여 신청 동의 여부: 선택 표시가 없습니다", items[6]["message"])
 
     def test_check_items_photo(self):
         r = extract_special_terms(as_lines(STANDARD_LINES, score=0.95))
@@ -115,7 +118,7 @@ class ExtractTest(unittest.TestCase):
         item, block = special_terms_part({"extraction_status": "ok", **r, "masked": True})
         self.assertEqual(item["status"], "ok")
         self.assertEqual(special_terms_flags(block), [])
-        self.assertEqual([c["no"] for c in block["check_items"]], [4, 5])
+        self.assertEqual([c["no"] for c in block["check_items"]], [4, 5, 6])
 
     def test_marker_merged_with_first_custom_line(self):
         # 사진 OCR은 "※기타"와 첫 특약을 한 줄로 붙이기도 한다
