@@ -95,6 +95,18 @@ export interface CardEvidence {
   text_type: string
 }
 
+/**
+ * 담보권 제한 특약 검토 (ai/clause_review.py, PR #29). 등급·신호에는 반영하지 않는 안내.
+ * suggest_example: 검토용 예시 문구 제공, example_matched: 확인한 예시 문구와 일치,
+ * review_required: 원본 확인 필요, unreadable: 추출 실패 또는 OCR 신뢰도 낮음
+ */
+export interface ClauseReview {
+  status: 'suggest_example' | 'example_matched' | 'review_required' | 'unreadable'
+  description: string
+  suggestion: { label: string; notice: string; text: string } | null
+  evidence: CardEvidence[]
+}
+
 /** AI 모듈이 신호마다 붙이는 설명 카드 (ai/report_cards.py) */
 export interface ReportCard {
   code: string
@@ -147,6 +159,8 @@ export interface AnalysisResult {
   special_terms: SpecialTerms | null
   /** 서버가 저장 전에 붙인다. 예전 결과에는 없으므로 빈 목록으로 다룬다 */
   report_cards?: ReportCard[]
+  /** 특약 추출 결과가 있는 새 분석에만 있다. 예전 결과·계약서 미제출이면 없음 */
+  clause_review?: ClauseReview
 }
 
 export interface InputSummary {

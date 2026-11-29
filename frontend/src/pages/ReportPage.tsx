@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router'
 import { ApiError, getAnalysis } from '../api'
+import { ClauseReviewView } from '../components/ClauseReviewView'
 import { FlagView } from '../components/FlagView'
 import { GradeSeal } from '../components/GradeSeal'
 import { formatDate, formatDateTime, formatKRW, formatPercent } from '../utils/format'
 import { PART_LABEL, REASON_LABEL, TERMS_WARNING_LABEL, flagText } from '../utils/labels'
-import type { AnalysisRecord, DataStatusItem, Grade, SpecialTerms } from '../types/analysis'
+import type { AnalysisRecord, ClauseReview, DataStatusItem, Grade, SpecialTerms } from '../types/analysis'
 import { NotFoundPage } from './NotFoundPage'
 
 const SUMMARY: Record<Grade, string> = {
@@ -163,7 +164,7 @@ function Report({ record }: { record: AnalysisRecord }) {
             </section>
           )}
 
-          <SpecialTermsSection terms={r.special_terms} contractPages={input.contract_pages} />
+          <SpecialTermsSection terms={r.special_terms} contractPages={input.contract_pages} review={r.clause_review} />
 
           {record.notes.length > 0 && (
             <section className="report__section" aria-labelledby="notes">
@@ -283,7 +284,15 @@ function partReason(i: DataStatusItem): string {
   return statusLabel(i)
 }
 
-function SpecialTermsSection({ terms, contractPages }: { terms: SpecialTerms | null; contractPages: number }) {
+function SpecialTermsSection({
+  terms,
+  contractPages,
+  review,
+}: {
+  terms: SpecialTerms | null
+  contractPages: number
+  review?: ClauseReview
+}) {
   return (
     <section className="report__section" aria-labelledby="terms">
       <h2 id="terms">계약서 특약</h2>
@@ -299,6 +308,8 @@ function SpecialTermsSection({ terms, contractPages }: { terms: SpecialTerms | n
       ) : (
         <TermsBody terms={terms} />
       )}
+      {/* 담보권 제한 특약 검토: 서버가 붙였을 때만 (PR #29 이후 새 분석) */}
+      {terms && review && <ClauseReviewView review={review} />}
     </section>
   )
 }
