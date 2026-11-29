@@ -370,8 +370,11 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
             <h3>※ 기타 (당사자가 직접 쓴 특약)</h3>
             {st.custom_terms === 'failed' ? (
               <p className="field__warn">직접 쓴 특약 칸을 읽지 못했어요. 특약이 없다는 뜻은 아니에요.</p>
-            ) : st.custom_terms === 'empty' || custom.length === 0 ? (
+            ) : st.custom_terms === 'empty' ? (
+              // 팀 합의(docs/analysis-result.md): "특약 없음"은 section_status.custom_terms가 empty일 때만 쓴다
               <p className="side-note">직접 쓴 특약이 없어요.</p>
+            ) : custom.length === 0 ? (
+              <p className="side-note">직접 쓴 특약을 나눠 읽지 못했어요. 계약서 원본의 ※ 기타 칸을 확인해 주세요.</p>
             ) : (
               <ol className="terms__list">
                 {custom.map((t) => (
