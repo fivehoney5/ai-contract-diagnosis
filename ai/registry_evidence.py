@@ -17,7 +17,7 @@ def _tokens(text):
     return Counter(word[i:i + 2] for word in words for i in range(len(word) - 1))
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def _load_guides(path):
     try:
         with path.open(encoding="utf-8") as stream:
@@ -42,9 +42,20 @@ def search_trust_guides(records, limit=2):
     return _search_guides(records, "trust_registration", TRUST_QUERY, limit)
 
 
-def search_restriction_guides():
-    path = GUIDE_PATH.with_name("ownership-restriction.jsonl")
-    return _search_guides(_load_guides(path), "ownership_restriction", "등기부 갑구 압류 가압류 권리관계", 2)
+def load_restriction_guides():
+    return _load_guides(GUIDE_PATH.with_name("ownership-restriction.jsonl"))
+
+
+def search_restriction_guides(records, limit=2):
+    return _search_guides(records, "ownership_restriction", "등기부 갑구 압류 가압류 권리관계", limit)
+
+
+def load_lease_right_guides():
+    return _load_guides(GUIDE_PATH.with_name("lease-right.jsonl"))
+
+
+def search_lease_right_guides(records, limit=2):
+    return _search_guides(records, "lease_right", "임차권등기 등기부 을구 보증금 반환", limit)
 
 
 def _search_guides(records, topic, query, limit):
