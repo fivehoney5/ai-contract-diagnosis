@@ -2,6 +2,7 @@
 import json
 import sys
 
+from .clause_review import review_extracted_clause
 from .grounded_explanation import rank_trust_evidence
 from .registry_evidence import (
     load_registry_guides,
@@ -136,8 +137,11 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
 
 
 def enrich_analysis_result(analysis, *, select_explanation=None):
-    """Add report cards before persisting the analysis."""
-    return {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation)["report_cards"]}
+    """Add report cards and local clause review before persisting the analysis."""
+    result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation)["report_cards"]}
+    if analysis.get("special_terms") is not None:
+        result["clause_review"] = review_extracted_clause(analysis["special_terms"])
+    return result
 
 
 if __name__ == "__main__":

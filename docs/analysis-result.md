@@ -81,3 +81,16 @@
 - 대신 `flags`에 `SPECIAL_TERMS_CHECK_NEEDED`(확인필요, "특약 확인 필요")를 넣어 전체 요약에 보이게 합니다. 기본특약·직접 쓴 특약 중 어느 구역이든 `failed`이면 넣습니다.
 - 어느 구역이든 `failed`이면 `data_status`의 `special_terms`도 `failed`(전체 `incomplete`)입니다. 읽은 구역의 텍스트는 그대로 넘기고, 어느 구역을 못 읽었는지는 `section_status`로 구분합니다.
 - 화면에서 "특약 없음"은 `special_terms.section_status.custom_terms`가 `empty`일 때만 씁니다. `failed`는 "특약 없음"으로 보여 주지 않습니다.
+
+## 담보권 제한 특약 검토
+
+새 분석에 특약 추출 결과가 있으면 생성 및 상세 조회 응답의 `result.clause_review`에 다음 값이 들어갑니다. 기존 저장 결과와 특약 미제공 결과에는 필드가 없을 수 있습니다.
+
+| 필드 | 의미 |
+| --- | --- |
+| `status` | `suggest_example` 검토용 문구 제공, `example_matched` 확인한 예시 문구와 일치, `review_required` 원본 확인 필요, `unreadable` 추출 실패 또는 신뢰도 낮음 |
+| `description` | 화면에서 보여줄 검토 안내 |
+| `suggestion` | 예시 제공 시 `label`, `notice`, `text`. 다른 경우 `null` |
+| `evidence` | 예시 문구의 공개 출처 목록. 출처가 없으면 빈 배열 |
+
+검토 결과는 전체 등급이나 기존 신호에 반영하지 않습니다. 추출한 원문을 검토 응답에 복사하거나 외부 모델로 보내지 않습니다.
