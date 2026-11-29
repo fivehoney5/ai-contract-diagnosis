@@ -2,6 +2,7 @@
 import json
 import sys
 
+from .grounded_explanation import explain_trust
 from .registry_evidence import (
     load_registry_guides,
     load_restriction_guides,
@@ -60,10 +61,11 @@ def build_registry_card(flag, evidence):
     }
 
 
-def build_trust_card(flag, evidence):
+def build_trust_card(flag, evidence, select_explanation=None):
     description = "분석한 등기부에서 신탁등기가 확인됐어요."
-    if evidence:
-        description += f" {evidence[0]['summary']}"
+    explanation = explain_trust(evidence, select_explanation)
+    if explanation:
+        description += f" {explanation}"
     return {
         "code": flag["code"],
         "level": flag["level"],
@@ -74,7 +76,7 @@ def build_trust_card(flag, evidence):
     }
 
 
-def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None):
+def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None, select_explanation=None):
     cards = []
     seen = set()
     for flag in analysis.get("flags", []):
@@ -115,7 +117,7 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             })
         elif code == "TRUST_REGISTERED":
             guides = load_trust_guides() if trust_guides is None else trust_guides
-            cards.append(build_trust_card(flag, search_trust_guides(guides)))
+            cards.append(build_trust_card(flag, search_trust_guides(guides), select_explanation))
         elif code == "SPECIAL_TERMS_CHECK_NEEDED":
             cards.append({
                 "code": flag["code"],
@@ -133,9 +135,9 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
     }
 
 
-def enrich_analysis_result(analysis):
+def enrich_analysis_result(analysis, *, select_explanation=None):
     """Add report cards before persisting the analysis."""
-    return {**analysis, "report_cards": build_report(analysis)["report_cards"]}
+    return {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation)["report_cards"]}
 
 
 if __name__ == "__main__":

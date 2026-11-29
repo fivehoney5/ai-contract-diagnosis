@@ -28,3 +28,12 @@ Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | pyth
 ```text
 python -m unittest discover -s ai/tests -v
 ```
+
+## 설명 선택과 가상 특약 검토
+
+`enrich_analysis_result(analysis, select_explanation=...)`는 신탁등기 설명을 고르는 선택적 함수 연결을 지원합니다.
+선택 함수에는 신호 코드와 공개 자료 후보만 전달합니다. 후보의 ID를 반환하면 해당 공개 요약을 카드에 표시합니다.
+응답 형식이 틀리거나 호출이 실패하면 기존 공개 요약으로 돌아갑니다. 기본 서버 연결은 기존과 같이 동작합니다.
+
+가상 특약 검토는 `python -m ai.demo_clause_review balance_only`로 실행합니다.
+현재는 미리 정한 시나리오 세 가지를 받는 독립 시연 기능입니다. 실제 계약서 OCR 결과와 분석 API에는 연결되지 않습니다.
