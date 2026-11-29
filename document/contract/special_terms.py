@@ -55,6 +55,9 @@ GUIDE_PHRASES = (
 
 LOW_OCR_SCORE = 0.80
 
+# 원본에서 직접 확인하라고 안내만 하는 기본특약 (팀 합의: 자동 위험 신호·등급에는 쓰지 않는다)
+CHECK_ITEM_TOPICS = {4: "분쟁조정위원회 조정 동의 여부", 5: "철거·재건축 계획 유무"}
+
 PARSE_FAILED = "PARSE_FAILED"
 
 
@@ -121,8 +124,11 @@ def read_choice(text: str, no: int) -> tuple[str | None, str]:
     return None, "unreadable"
 
 
-def split_base_terms(lines: list[Line]) -> list[dict]:
-    """※ 기타 위쪽 줄들을 ①-⑥ 항목으로 나눈다. 번호 없이 시작하는 ※ 안내 줄은 앞 항목의 note로 붙인다."""
+def split_base_terms(lines: list[Line], *, checkbox_readable: bool = True) -> list[dict]:
+    """※ 기타 위쪽 줄들을 ①-⑥ 항목으로 나눈다. 번호 없이 시작하는 ※ 안내 줄은 앞 항목의 note로 붙인다.
+
+    checkbox_readable=False(사진·스캔 OCR)이면 ■□를 읽었더라도 체크박스는 모두 unreadable로 둔다 (팀 합의).
+    """
     items: list[dict] = []
     for ln in lines:
         t = ln.text.strip()
@@ -149,6 +155,8 @@ def split_base_terms(lines: list[Line]) -> list[dict]:
         text = join_lines(it["lines"])
         # ⑤ 줄의 "※공사시기"처럼 항목 안에 붙은 ※는 그대로 둔다. 별도 줄의 ※ 안내만 note
         choice, choice_status = read_choice(text, it["no"]) if it["no"] else (None, "not_applicable")
+        if not checkbox_readable and choice_status != "not_applicable":
+            choice, choice_status = None, "unreadable"
         out.append({
             "no": it["no"],
             "text": text,
@@ -157,6 +165,33 @@ def split_base_terms(lines: list[Line]) -> list[dict]:
             "choice_status": choice_status,
         })
     return out
+
+
+def build_check_items(base_terms: list[dict], is_standard: bool) -> list[dict]:
+    """④ 분쟁조정 동의·⑤ 재건축 계획을 "원본에서 확인할 항목"으로 만든다. 표준계약서가 아니면 빈 목록.
+
+    체크박스를 읽었어도 판정하지 않고 안내 문구만 만든다. 사진·스캔은 체크 표시를 읽을 수 없다고 안내한다.
+    """
+    if not is_standard:
+        return []
+    by_no = {t["no"]: t for t in base_terms if t["no"]}
+    items = []
+    for no, topic in CHECK_ITEM_TOPICS.items():
+        t = by_no.get(no)
+        head = f"{CIRCLED[no - 1]} {topic}"
+        if t is None:
+            choice, status = None, "not_found"
+            msg = f"{head}: 계약서에서 이 항목을 찾지 못했습니다. 원본 계약서 특약사항 칸에서 직접 확인하세요."
+        else:
+            choice, status = t["choice"], t["choice_status"]
+            if status == "selected":
+                msg = f"{head}: 계약서에 '{choice}' 칸이 체크되어 있습니다. 원본 계약서에서 다시 확인하세요."
+            elif status == "none_selected":
+                msg = f"{head}: 선택 표시가 없습니다. 원본 계약서에서 확인하고 필요하면 임대인과 정하세요."
+            else:
+                msg = f"{head}: 사진에서는 체크 표시를 읽을 수 없습니다. 원본 계약서에서 직접 확인하세요."
+        items.append({"no": no, "topic": topic, "choice": choice, "choice_status": status, "message": msg})
+    return items
 
 
 def _strip_guide(lines: list[str]) -> list[str]:
@@ -228,7 +263,9 @@ def extract_special_terms(lines: list[Line]) -> dict:
         base_lines, custom_raw = body, []
         warnings.append("CUSTOM_MARKER_NOT_FOUND")
 
-    base_terms = split_base_terms(base_lines)
+    # 사진·스캔(OCR) 줄이 섞인 기본특약은 체크박스를 읽을 수 없다고 본다 (OCR이 ■□를 잘못 읽을 수 있음)
+    checkbox_readable = all(ln.score is None for ln in base_lines)
+    base_terms = split_base_terms(base_lines, checkbox_readable=checkbox_readable)
     found_nos = {t["no"] for t in base_terms if t["no"]}
     is_standard = len(found_nos & set(BASE_TERM_KEYS)) >= 3
     if marker is None and not found_nos:
@@ -276,6 +313,7 @@ def extract_special_terms(lines: list[Line]) -> dict:
         "form": "standard_2023" if is_standard else "unknown",
         "base_terms": base_terms,
         "section_status": {"base_terms": base_status, "custom_terms": custom_status},
+        "check_items": build_check_items(base_terms, is_standard),
         "custom_marker_found": marker is not None,
         "custom_terms": custom_terms,
         "custom_terms_text": "\n".join(c["text"] for c in custom_terms) or None,

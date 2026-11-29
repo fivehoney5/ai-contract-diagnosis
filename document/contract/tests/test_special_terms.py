@@ -78,6 +78,45 @@ class ExtractTest(unittest.TestCase):
         self.assertEqual(r["base_terms"][3]["choice_status"], "unreadable")
         self.assertIsNone(r["base_terms"][3]["choice"])
 
+    def test_ocr_checkbox_glyphs_not_trusted(self):
+        # 팀 합의: 사진·스캔은 ■□를 읽었더라도 체크박스를 '읽을 수 없음'으로 둔다
+        r = extract_special_terms(as_lines(STANDARD_LINES, score=0.95))
+        for t in r["base_terms"][3:6]:
+            self.assertEqual((t["choice"], t["choice_status"]), (None, "unreadable"), t["no"])
+        self.assertEqual(r["base_terms"][0]["choice_status"], "not_applicable")
+
+    def test_check_items_pdf(self):
+        r = extract_special_terms(as_lines(STANDARD_LINES))
+        items = {c["no"]: c for c in r["check_items"]}
+        self.assertEqual(sorted(items), [4, 5])  # ④ 분쟁조정, ⑤ 재건축만 안내
+        self.assertEqual((items[4]["choice"], items[4]["choice_status"]), ("미동의", "selected"))
+        self.assertIn("'미동의' 칸이 체크", items[4]["message"])
+        self.assertIn("원본 계약서", items[5]["message"])
+
+    def test_check_items_photo(self):
+        r = extract_special_terms(as_lines(STANDARD_LINES, score=0.95))
+        for c in r["check_items"]:
+            self.assertEqual(c["choice_status"], "unreadable")
+            self.assertIn("사진에서는 체크 표시를 읽을 수 없습니다", c["message"])
+
+    def test_check_items_missing_and_non_standard(self):
+        no4 = [t for t in STANDARD_LINES if "분쟁" not in t and "신청한다" not in t and "60 일" not in t]
+        items = {c["no"]: c for c in extract_special_terms(as_lines(no4))["check_items"]}
+        self.assertEqual(items[4]["choice_status"], "not_found")
+        r = extract_special_terms(as_lines(["[특약사항]", "1. 반려동물을 기르지 않는다.", "본 계약을 증명하기 위하여"]))
+        self.assertEqual(r["check_items"], [])
+
+    def test_check_items_do_not_change_grade(self):
+        # 팀 합의: ④ 미동의·⑤ 있음은 자동 위험 신호·등급에 쓰지 않고 안내만 한다
+        from document.risk.grader import special_terms_flags, special_terms_part
+        lines = [t.replace("( ■ 없음 □ 있음", "( □ 없음 ■ 있음") for t in STANDARD_LINES]
+        r = extract_special_terms(as_lines(lines))
+        self.assertEqual(r["base_terms"][4]["choice"], "있음")
+        item, block = special_terms_part({"extraction_status": "ok", **r, "masked": True})
+        self.assertEqual(item["status"], "ok")
+        self.assertEqual(special_terms_flags(block), [])
+        self.assertEqual([c["no"] for c in block["check_items"]], [4, 5])
+
     def test_marker_merged_with_first_custom_line(self):
         # 사진 OCR은 "※기타"와 첫 특약을 한 줄로 붙이기도 한다
         lines = STANDARD_LINES[:11] + ["※기타 1.임차인은 반려동물을 기르지 않는다."] + STANDARD_LINES[13:]
