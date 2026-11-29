@@ -1,0 +1,204 @@
+// 서비스 서버(backend/)가 돌려주는 형식. docs/analysis-result.md를 그대로 옮겼다.
+// 필드 이름은 백엔드와 맞추기 위해 snake_case를 유지한다.
+
+export type Grade = '안전' | '주의' | '위험' | '판단보류'
+export type FlagLevel = '안전' | '주의' | '위험' | '확인필요'
+export type HousingType = '아파트' | '오피스텔' | '연립다세대'
+
+export type PartName = 'price' | 'registry' | 'special_terms'
+export type PartStatus = 'ok' | 'failed' | 'not_provided'
+
+export interface DataStatusItem {
+  part: PartName
+  status: PartStatus
+  reason_code: string | null
+  reason: string | null
+  /** price 항목만 */
+  data_source?: 'api' | 'cache' | 'stale_cache' | null
+  data_saved_at?: string | null
+}
+
+export interface PropertyInfo {
+  address_key: string | null
+  address_display: string | null
+  housing_type: HousingType | null
+  exclusive_area_m2: number | null
+  build_year: number | null
+}
+
+export interface PriceCard {
+  deposit: number
+  senior_amount_used: number | null
+  estimated_price: number | null
+  sample_count: number | null
+  method: string | null
+  method_label: string | null
+  base_date: string | null
+  trade_period: { from: string; to: string } | null
+  confidence: '높음' | '중간' | '낮음' | null
+  jeonse_ratio: number | null
+  senior_burden_ratio: number | null
+  other_tenant_deposits: number | null
+  confidence_label: string | null
+}
+
+export interface RegistrySummary {
+  senior_amount_total: number | null
+  senior_amount_complete?: boolean
+  senior_counts: {
+    mortgage: number
+    hypothec: number
+    jeonse_right: number
+    lease_right: number
+  }
+  senior_amount_missing_count: number
+  summary_label: string
+}
+
+export interface Flag {
+  code: string
+  level: FlagLevel
+  value: number | null
+  threshold: number | null
+  source: string
+}
+
+export type SectionStatus = 'read' | 'empty' | 'failed'
+export type ChoiceStatus = 'selected' | 'none_selected' | 'unreadable' | 'not_applicable' | 'not_found'
+
+/** 원본에서 확인할 항목 (④ 분쟁조정 동의, ⑤ 철거·재건축 계획). 등급에는 쓰지 않는 안내 */
+export interface CheckItem {
+  no: number | string
+  topic: string
+  choice?: string | null
+  choice_status: ChoiceStatus
+  /** 화면에 그대로 보여 줄 안내 문구 */
+  message: string
+}
+
+export interface TermsMasking {
+  counts?: Record<string, number>
+  residual_risks?: string[]
+  /** 외부 LLM으로 보낼 때 가리는 상세 주소 개수 */
+  external_address_masked?: number
+  is_demo_data?: boolean
+  external_send_blocked_by?: 'REAL_DOCUMENT' | 'RESIDUAL_RISK' | null
+}
+
+/** 리포트 카드의 공개 근거 (ai/registry_evidence.py) */
+export interface CardEvidence {
+  id: string
+  title: string
+  url: string
+  summary: string
+  /** paraphrase면 원문을 요약한 문장 */
+  text_type: string
+}
+
+/**
+ * 담보권 제한 특약 검토 (ai/clause_review.py, PR #29). 등급·신호에는 반영하지 않는 안내.
+ * suggest_example: 검토용 예시 문구 제공, example_matched: 확인한 예시 문구와 일치,
+ * review_required: 원본 확인 필요, unreadable: 추출 실패 또는 OCR 신뢰도 낮음
+ */
+export interface ClauseReview {
+  status: 'suggest_example' | 'example_matched' | 'review_required' | 'unreadable'
+  description: string
+  suggestion: { label: string; notice: string; text: string } | null
+  evidence: CardEvidence[]
+}
+
+/** AI 모듈이 신호마다 붙이는 설명 카드 (ai/report_cards.py) */
+export interface ReportCard {
+  code: string
+  level: FlagLevel
+  title: string
+  description: string
+  actions: string[]
+  evidence: CardEvidence[]
+}
+
+export interface BaseTerm {
+  no: number | string
+  text: string
+  note?: string | null
+  choice?: string | null
+  choice_status?: ChoiceStatus
+}
+
+export interface CustomTerm {
+  no: number | string
+  text: string
+}
+
+export interface SpecialTerms {
+  extraction_status: 'ok' | 'failed'
+  masked: boolean
+  external_send_allowed: boolean
+  page: number | null
+  section_text: string | null
+  section_status: { base_terms: SectionStatus; custom_terms: SectionStatus }
+  form?: 'standard_2023' | 'unknown'
+  base_terms?: BaseTerm[]
+  /** 표준계약서가 아니면 빈 목록, 추출에 실패하면 없음 */
+  check_items?: CheckItem[]
+  masking?: TermsMasking
+  custom_terms?: CustomTerm[]
+  custom_terms_text?: string | null
+  warnings?: string[]
+}
+
+export interface AnalysisResult {
+  analysis_id: string
+  analyzed_at: string
+  grade: Grade
+  data_status: { overall: 'complete' | 'incomplete'; items: DataStatusItem[] }
+  property: PropertyInfo | null
+  price_card: PriceCard | null
+  registry_summary: RegistrySummary | null
+  flags: Flag[]
+  special_terms: SpecialTerms | null
+  /** 서버가 저장 전에 붙인다. 예전 결과에는 없으므로 빈 목록으로 다룬다 */
+  report_cards?: ReportCard[]
+  /** 특약 추출 결과가 있는 새 분석에만 있다. 예전 결과·계약서 미제출이면 없음 */
+  clause_review?: ClauseReview
+}
+
+export interface InputSummary {
+  address: string
+  property_type: HousingType
+  deposit: number
+  area_m2: number | null
+  dong_nm: string | null
+  ho_nm: string | null
+  registry_uploaded: boolean
+  registry_pages: number
+  contract_pages: number
+}
+
+/** POST /api/analyses, GET /api/analyses/{id} 응답 */
+export interface AnalysisRecord {
+  analysis_id: string
+  created_at: string
+  input: InputSummary
+  result: AnalysisResult
+  notes: string[]
+}
+
+/** GET /api/analyses 목록 한 줄 */
+export interface AnalysisListItem {
+  analysis_id: string
+  created_at: string
+  grade: Grade | null
+  address: string | null
+}
+
+export interface AnalysisRequest {
+  address: string
+  property_type: HousingType
+  deposit: number
+  area_m2?: number
+  dong_nm?: string
+  ho_nm?: string
+  registry_files: File[]
+  contract_files: File[]
+}
