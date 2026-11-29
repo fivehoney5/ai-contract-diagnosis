@@ -58,3 +58,26 @@ class ExtractedClauseTests(unittest.TestCase):
         sample = terms(SHORT_CLAUSE)
         sample["custom_terms"][0]["note"] = "단, 담보권 설정 예외가 있다."
         self.assertEqual(review_extracted_clause(sample)["status"], "review_required")
+
+
+    def test_standard_form_keeps_first_term_and_ignores_breach_remedy(self):
+        sample = terms()
+        sample["form"] = "standard_2023"
+        sample["section_status"] = {"base_terms": "read", "custom_terms": "empty"}
+        sample["base_terms"] = [
+            {"no": 1, "text": "임차인은 전입신고와 확정일자를 받기로 하고, 임대인은 위 약정일자의 다음 날까지 저당권 등 담보권을 설정할 수 없다."},
+            {"no": 2, "text": "임대인이 위 특약에 위반하여 담보권을 설정한 경우 임차인은 해제 또는 해지할 수 있다."},
+            {"no": 3, "text": "선순위 임대차 정보를 확인한다."},
+            {"no": 4, "text": "분쟁조정에 동의한다."},
+            {"no": 5, "text": "재건축 계획을 확인한다."},
+            {"no": 6, "text": "상세주소 부여 신청에 동의한다."},
+        ]
+        self.assertEqual(review_extracted_clause(sample)["status"], "example_matched")
+        sample["section_status"]["custom_terms"] = "read"
+        sample["custom_terms"] = [{"text": SHORT_CLAUSE}]
+        self.assertEqual(review_extracted_clause(sample)["status"], "review_required")
+
+    def test_unrelated_text_has_distinct_message_without_new_api_status(self):
+        result = review_extracted_clause(terms("관리비는 매달 납부한다."))
+        self.assertEqual(result["status"], "review_required")
+        self.assertIn("찾지 못했어요", result["description"])

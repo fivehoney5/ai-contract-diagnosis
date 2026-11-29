@@ -14,10 +14,10 @@ def _normalize(text):
     return re.sub(r"\s+", "", text).rstrip(".。")
 
 
-def _review_required():
+def _review_required(description=None):
     return {
         "status": "review_required",
-        "description": "추출된 문구만으로는 담보권 제한 기간을 확정하기 어려워요. 계약서 원본을 확인해 주세요.",
+        "description": description or "추출된 문구만으로는 담보권 제한 기간을 확정하기 어려워요. 계약서 원본을 확인해 주세요.",
         "suggestion": None,
         "evidence": [],
     }
@@ -48,7 +48,17 @@ def review_extracted_clause(special_terms):
             return _review_required()
         if any(RELATED.search(_normalize(item.get("note") or "")) for item in items):
             return _review_required()
-        clauses.extend(_normalize(item["text"]) for item in items)
+        for item in items:
+            text = _normalize(item["text"])
+            if section == "base_terms" and terms.get("form") == "standard_2023":
+                number = str(item.get("no"))
+                if number == "2" and text.startswith("임대인이위특약에위반하여") and "해제" in text:
+                    continue
+                if number == "1" and text.endswith("담보권을설정할수없다") and all(
+                    marker in text for marker in ("전입신고", "확정일자", "약정일자의다음날까지")
+                ):
+                    text = _normalize(COVERED_CLAUSE)
+            clauses.append(text)
 
     related = [text for text in clauses if RELATED.search(text)]
     if related == [_normalize(SHORT_CLAUSE)]:
@@ -59,13 +69,15 @@ def review_extracted_clause(special_terms):
             "suggestion": demo["suggestion"],
             "evidence": demo["evidence"],
         }
-    if related == [_normalize(COVERED_CLAUSE)]:
+    if related and all(text == _normalize(COVERED_CLAUSE) for text in related):
         return {
             "status": "example_matched",
             "description": "확인한 문구에는 전입신고와 확정일자 약정일 다음 날까지 담보권 설정을 제한한다는 내용이 있어요.",
             "suggestion": None,
             "evidence": [],
         }
+    if not related:
+        return _review_required("읽은 특약에서 담보권 설정 제한 문구를 찾지 못했어요. 계약서 원본을 확인해 주세요.")
     return _review_required()
 
 
