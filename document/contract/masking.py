@@ -9,6 +9,7 @@
 
 당사자란에 없는 이름(특약에만 처음 나오는 사람 이름)은 알아볼 방법이 없어 가리지 못한다 [한계].
 금액(360,000,000원), 날짜(2027.1.29, 2027-01-29), 조항 번호는 건드리지 않는다.
+주소는 화면·서버용 텍스트에서는 가리지 않고, 외부 LLM에 넘길 때 external_llm_terms()에서 상세 주소만 가린다 (팀 합의).
 
 masked는 "마스킹 처리를 했다"는 뜻일 뿐 개인정보가 하나도 없다는 보장이 아니다.
 외부 LLM 전송 여부는 external_send_allowed로 따로 판단한다 (PR #11 리뷰 반영):
@@ -44,16 +45,41 @@ def party_names(texts: list[str]) -> list[str]:
     return sorted(names, key=lambda n: (-len(n), n))  # 긴 이름부터 가림
 
 
-# 가린 뒤 남은 개인정보 의심 문구 (보수적으로 잡는다. 잘못 잡으면 전송만 막히고 결과는 그대로)
-ADDRESS_RES = (
-    # 도로명주소: 동일로 1414, 마들로 999. "보증금으로 1,000만원"처럼 숫자 뒤에 단위가 붙으면 주소가 아님
-    re.compile(r"[가-힣]{1,10}(?:로|길)\s*\d+(?:-\d+)?"
-               r"(?![\d,.]*\s*(?:원|개|년|월|일|%|만|천|억|회|명|대|층|평|㎡|시|분|건|번째|차|기|주))"),
-    re.compile(r"\d+\s*동\s*\d+\s*호"),  # 101동 707호
-    re.compile(r"(?<![가-힣])[가-힣]{1,6}(?:동|리|가)\s*\d+(?:-\d+)?\s*번지"),  # 지번: 상계동 123-4번지
-    re.compile(r"(?:특별시|광역시|특별자치시|특별자치도|경기도|강원도|충청북도|충청남도|전라남도|경상북도|경상남도)"
-               r"\s*[가-힣]{1,5}(?:시|군|구)"),  # 서울특별시 노원구
+# 상세 주소 (외부 LLM에 넘기는 텍스트에서만 가린다. 팀 합의). 시·도, 시·군·구, 동 이름은 남긴다
+# 숫자 뒤에 단위가 붙으면 주소 번호가 아님 ("보증금으로 1,000만원"), 날짜·금액처럼 . , 뒤 숫자가 이어져도 아님
+_NOT_ADDR_NO = (r"(?![\d,.]*\s*(?:원|개|년|월|일|%|만|천|억|회|명|대(?!지)|층|평|㎡|시|분|건|번째|차|기|주(?!택|소)))"
+                r"(?!\d*[.,]\d)(?!\s*번?길)(?!번?로\s*\d)")  # 마들로12길의 12는 도로명
+DETAIL_ADDRESS_RES = (
+    # 동·호수: 101동 707호
+    (re.compile(r"(?<!\d)\d{1,4}\s*동\s*\d{1,5}\s*호(?!선)"), lambda m: "[동·호수]"),
+    # 호수만: 707호, 1203호 (제1호 같은 조항 번호, 1호선은 아님)
+    (re.compile(r"(?<![\d제])\d{3,4}\s*호(?![선\d])"), lambda m: "[호수]"),
+    # 지번: 상계동 123-4번지, 상계동 산12번지, 상계동 123-4
+    (re.compile(r"((?<![가-힣])[가-힣]{1,6}\d?(?:동|리|가))\s*(?:산\s*)?\d+(?:-\d+)?\s*번지"), lambda m: m.group(1) + " [번지]"),
+    (re.compile(r"((?<![가-힣])[가-힣]{1,6}\d?(?:동|리|가))\s+(?:산\s*)?\d+-\d+(?![\d-])"), lambda m: m.group(1) + " [번지]"),
+    # 도로명 건물번호: 동일로 1414, 마들로12길 34-5. "기준으로 2027.1.29"처럼 조사 "으로"는 도로명이 아님
+    (re.compile(r"([가-힣]{1,10}(?:로|길)(?:\s*\d+(?:번)?(?:로|길))?)\s*\d+(?:-\d+)?(?![\d-])" + _NOT_ADDR_NO),
+     lambda m: m.group(0) if m.group(1).endswith("으로") else m.group(1) + " [번호]"),
 )
+
+
+def mask_address(text: str | None, counts: dict | None = None) -> str | None:
+    """상세 주소(동·호수, 번지, 도로명 건물번호)를 가린다. 외부 LLM에 넘기는 특약 텍스트에만 쓴다.
+
+    시세 조회·등기부 주소 대조는 서버 안에서 원본 주소를 그대로 쓰므로 여기서 가리지 않는다 (팀 합의).
+    """
+    if not text:
+        return text
+    for pattern, repl in DETAIL_ADDRESS_RES:
+        def f(m, repl=repl):
+            out = repl(m)
+            if counts is not None and out != m.group(0):
+                counts["address"] = counts.get("address", 0) + 1
+            return out
+        text = pattern.sub(f, text)
+    return text
+
+
 # 역할 이름 뒤에 띄어 쓴 2-4글자 + 조사 (예: "임차인 이하늘은"). OCR이 붙여 쓴 "임대인은임차인에게"는 잡지 않는다
 ROLE_NAME_RE = re.compile(
     r"(?:임대인|임차인|대리인|소유자|중개사|보증인|매도인|매수인)(?:\s+|\s*[:(]\s*)([가-힣]{2,4}?)"
@@ -63,11 +89,11 @@ NOT_PERSON = {"본인", "모두", "각각", "소유", "명의", "부담", "측",
 
 
 def residual_risks(text: str | None) -> list[str]:
-    """가린 텍스트에 남은 주소·이름 의심 문구의 종류. 비어 있으면 외부 전송 가능."""
+    """가린 텍스트에 남은 상세 주소·이름 의심 문구의 종류. 비어 있으면 외부 전송 가능."""
     if not text:
         return []
     risks = []
-    if any(r.search(text) for r in ADDRESS_RES):
+    if mask_address(text) != text:  # 상세 주소가 남음 (시·군·구까지는 위험으로 보지 않음)
         risks.append("ADDRESS")
     if any(m.group(1) not in NOT_PERSON and m.group(1) != "***" for m in ROLE_NAME_RE.finditer(text)):
         risks.append("POSSIBLE_NAME")
@@ -120,7 +146,9 @@ def mask_special_terms(result: dict, all_texts: list[str], *, is_demo_data: bool
     ]
     out["custom_terms"] = [{**t, "text": mask_text(t["text"], names, {})} for t in result.get("custom_terms", [])]
     out["masked"] = True
-    risks = residual_risks(out["section_text"])
+    # 외부로 보낼 때는 상세 주소까지 가리므로, 남은 위험도 주소를 가린 텍스트로 본다
+    address_counts: dict = {}
+    risks = residual_risks(mask_address(out["section_text"], address_counts))
     # 외부 LLM 전송은 시연용 가상 데이터이고 남은 위험이 없을 때만 허용. AI 모듈은 masked가 아니라 이 값을 본다
     if not is_demo_data:
         blocked_by = "REAL_DOCUMENT"  # 실제 계약서는 기본 차단
@@ -129,6 +157,29 @@ def mask_special_terms(result: dict, all_texts: list[str], *, is_demo_data: bool
     else:
         blocked_by = None
     out["masking"] = {"counts": counts, "party_names_found": len(names), "residual_risks": risks,
+                      "external_address_masked": address_counts.get("address", 0),
                       "is_demo_data": is_demo_data, "external_send_blocked_by": blocked_by}
     out["external_send_allowed"] = blocked_by is None
+    return out
+
+
+def external_llm_terms(special_terms: dict | None) -> dict | None:
+    """외부 LLM에 넘길 특약 텍스트. 보내면 안 되면 None.
+
+    special_terms: analyze_contract() 결과나 grade() 결과의 special_terms 칸.
+    external_send_allowed가 True일 때만 돌려주고, 상세 주소(동·호수, 번지, 도로명 건물번호)를 가린다.
+    화면·서버 안에서 쓰는 section_text는 주소를 그대로 둔다. 프롬프트는 AI 모듈이 만든다.
+    돌려주는 모양: {"section_text": str, "custom_terms": [{"no", "text"}], "custom_terms_text": str|None}
+    """
+    st = special_terms or {}
+    if not st.get("external_send_allowed") or st.get("extraction_status") != "ok" or not st.get("section_text"):
+        return None
+    out = {
+        "section_text": mask_address(st["section_text"]),
+        "custom_terms": [{"no": t.get("no"), "text": mask_address(t.get("text"))} for t in st.get("custom_terms") or []],
+        "custom_terms_text": mask_address(st.get("custom_terms_text")),
+    }
+    # 한 번 더 확인: 가린 뒤에도 주소·이름이 남으면 보내지 않는다
+    if any(residual_risks(t) for t in (out["section_text"], out["custom_terms_text"])):
+        return None
     return out
