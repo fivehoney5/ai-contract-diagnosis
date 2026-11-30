@@ -37,3 +37,15 @@ python -m unittest discover -s ai/tests -v
 
 가상 특약 검토는 `python -m ai.demo_clause_review balance_only`로 실행합니다.
 현재는 미리 정한 시나리오 세 가지를 받는 독립 시연 기능입니다. 실제 계약서 OCR 결과와 분석 API에는 연결되지 않습니다.
+
+## 추출된 특약 텍스트 검토
+
+`ai.clause_review.review_extracted_clause(special_terms)`는 분석 결과의 기본특약·추가특약 텍스트를 서버 내부에서 확인합니다. 첫 범위는 담보권 제한 기간의 사전 검증 문구 두 가지입니다. 두 구역의 상태가 확인되면 사전 검증 문구와 2023 표준계약서 기본특약 ①을 점검합니다. 표준계약서 기본특약 ②의 위반 시 조치는 제한 기간 판정에서 제외합니다. 상충하는 문구나 읽기 실패가 있으면 원본 확인을 안내합니다.
+
+팀 분석 JSON에서 시험하려면 저장소 루트에서 실행합니다.
+
+```powershell
+Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | python -X utf8 -m ai.clause_review
+```
+
+분석 결과 저장 전에 호출되며, 추출 결과가 있는 새 분석의 생성·상세 조회 응답에서 `result.clause_review`로 반환됩니다. 이전 분석과 특약 입력이 없는 분석은 이 필드가 없을 수 있습니다. 외부 모델 호출은 없습니다.
