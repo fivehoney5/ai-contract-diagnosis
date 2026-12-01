@@ -36,6 +36,8 @@ STRIKE_MIN_COVER = 0.70  # 가로선이 상자 폭의 이 비율 이상을 지�
 STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으로 본다 (노이즈). 크게 하면 글자 사이가 이어져 오판한다
 RULE_GRAY_MAX = 200  # 표 테두리 찾을 때 이보다 어두우면 선으로 본다 (흐린 사진에서 가는 선은 회색이 됨)
 RULE_MIN_COVER = 0.80  # 첫 칸-마지막 칸 머리글 구간에서 이 비율 이상 이어지면 표 가로 테두리
+# 표 행처럼 보이는 줄 (날짜·금액). 머리글을 못 읽어 버린 줄 중 이런 줄이 있으면 표를 놓친 것이다
+ROW_LIKE_RE = re.compile(r"\d{4}\s*년\s*\d{1,2}\s*월|금\s*[\d,.]+\s*원")
 RANK_RE = re.compile(r"^\d{1,3}(?:-\d{1,3})?(?:\(전\d+(?:-\d+)?\))?$")
 AMOUNT_TEXT_RE = re.compile(r"금\s*[\d,.]+\s*원")
 
@@ -241,6 +243,9 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
     section = subsection = None
     cols: list[tuple[float, str]] | None = None  # (칸 시작 x, 키)
     stopped = False
+    titles_seen: set[str] = set()  # 제목을 읽은 구
+    dropped = 0  # 머리글·구 제목을 못 읽어 표 행으로 넣지 못한 표 행 같은 줄 수
+    unread_pages: list[int] = []  # 등기부 표를 하나도 읽지 못한 쪽 번호
     for pno, image in enumerate(images, start=1):
         if stopped:
             break
@@ -252,6 +257,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         except Exception:  # numpy 없음 등: 취소선·테두리 검사만 건너뛴다
             mask = light = None
         segment: list[dict] = []  # 머리글 다음부터 쌓은 줄 (칸별 글자, 순위번호 상자)
+        page_read = False  # 이 쪽에서 구 제목·머리글·표 행(순위번호·날짜·금액) 중 하나라도 읽었는지
         head_y = [-1.0]  # 이 쪽 머리글 줄 높이 (머리글 없이 이어진 쪽이면 -1)
 
         def flush():
@@ -270,12 +276,14 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
                     issued_text = joined
                 continue
             if any(m in n for m in STOP_MARKERS):
-                stopped = True
+                stopped = page_read = True
                 break
             s, sub = match_title(joined)
             if s or sub:
                 flush()
+                page_read = True
                 if s:
+                    titles_seen.add(s)
                     section, subsection, cols = s, None, None
                 if sub:
                     subsection, cols = sub, None
@@ -287,13 +295,25 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
                                         "제목까지 화면에 들어오게 찍거나 PDF 원본을 올려 주세요.")
             if hm:
                 flush()
+                page_read = True
                 cols = sorted((line[i].x0, key) for i, key in hm.items())
                 head_y[0] = sum(b.mid for b in line) / len(line)
                 continue
             if section is None or cols is None:
+                if ROW_LIKE_RE.search(n):
+                    dropped += 1
                 continue
-            segment.append(_line_cells(line, cols, mask))
+            cells = _line_cells(line, cols, mask)
+            segment.append(cells)
+            # 앞 쪽 표에 이어 붙는 알아볼 수 없는 글자만 있으면 읽은 것으로 치지 않는다 (순위번호나 날짜·금액이 있어야 함)
+            rb = cells["rank_box"]
+            if (rb is not None and _rank_of(rb.text, None) and RANK_RE.match(norm(rb.text))) or ROW_LIKE_RE.search(n):
+                page_read = True
         flush()
+        if not page_read:
+            unread_pages.append(pno)
+
+    _check_complete(rows, titles_seen, dropped, unread_pages, len(images))
 
     # 같은 구에 같은 순위번호가 두 번 나오면 구 제목(갑구·을구)을 놓친 것이다. 권리가 섞이면 위험하므로 읽지 않는다
     seen = set()
@@ -313,6 +333,31 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         raise RegistryReadError("스캔본·사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했습니다. 더 밝고 반듯하게 찍어 주세요.")
     score = round(sum(scores) / len(scores), 4) if scores else None
     return RegistryDocument(rows, header_text, issued_text, len(images)), score
+
+
+def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread_pages: list[int], n_pages: int) -> None:
+    """일부만 읽은 등기부를 다 읽은 것처럼 넘기지 않는다. 놓친 권리가 있으면 선순위가 0원, 가압류 없음처럼
+    실제보다 안전하게 나오므로 판단보류(RegistryReadError)로 돌린다. 틀린 판정보다 판단보류가 낫다."""
+    if unread_pages and n_pages > 1:
+        pages = ", ".join(str(p) for p in unread_pages)
+        raise RegistryReadError(f"올린 사진·쪽 중 {pages}번째에서 등기부 표를 읽지 못했습니다. "
+                                "그 쪽을 더 선명하게 다시 찍거나 PDF 원본을 올려 주세요.")
+    if dropped:
+        raise RegistryReadError("스캔본·사진에서 표 머리글(순위번호·등기목적 등)을 읽지 못해 일부 표를 건너뛰었습니다. "
+                                "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+    for sec, name in (("gap", "갑구"), ("eul", "을구")):
+        sec_rows = [r for r in rows if r.section == sec]
+        if sec in titles_seen and not sec_rows:
+            raise RegistryReadError(f"스캔본·사진에서 {name} 제목은 읽었지만 항목을 읽지 못했습니다. "
+                                    "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+        # 구의 첫 행에 순위번호가 없으면 앞 행을 놓친 것이다 (순위번호를 못 읽은 행들이 한 행으로 뭉침)
+        if sec_rows and not sec_rows[0].cells.get("rank"):
+            raise RegistryReadError(f"스캔본·사진에서 {name} 순위번호를 읽지 못했습니다 (행 구분을 알 수 없음). "
+                                    "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+    # 갑구(소유권)는 모든 등기부에 있다. 못 읽었으면 가압류·압류 등을 확인할 수 없다
+    if any(r.section in ("gap", "eul", "title") for r in rows) and not any(r.section == "gap" for r in rows):
+        raise RegistryReadError("스캔본·사진에서 갑구(소유권에 관한 사항)를 읽지 못했습니다. "
+                                "갑구가 나온 쪽까지 모두 올려 주세요.")
 
 
 def _line_cells(line: list[Box], cols, mask) -> dict:
