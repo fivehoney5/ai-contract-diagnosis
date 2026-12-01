@@ -82,10 +82,10 @@ def _pct(x: float) -> str:
 
 def jeonse_source(cfg: RiskConfig) -> str:
     return (f"국토교통부 실거래가 기반 전세가율 보증금/추정 시세, {_pct(cfg.jeonse_caution)} 이상 주의 / "
-            f"{_pct(cfg.jeonse_danger)} 초과 위험 (팀 구간제 초안)")
+            f"{_pct(cfg.jeonse_danger)} 초과 위험 (팀 기준)")
 
 
 def senior_source(cfg: RiskConfig) -> str:
     # docs/examples/analysis-result-ok.json 문구와 같음. 출처 문구 변경은 risk-rules.md 팀 안건 6번
     return (f"HUG 전세보증금반환보증 기준 (선순위+보증금)/주택가격, {_pct(cfg.senior_caution)} 이상 주의 / "
-            f"{_pct(cfg.senior_danger)} 초과 위험 (팀 구간제 초안)")
+            f"{_pct(cfg.senior_danger)} 초과 위험 (팀 기준)")
