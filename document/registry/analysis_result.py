@@ -89,6 +89,11 @@ def registry_flags(summary: dict, title: dict, *, is_collective: bool, issued: d
                    "선순위 합계가 실제보다 적을 수 있음. 확정일자 부여현황·전입세대로 선순위 보증금 확인")
         flags.append(_flag("HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", LEVEL_CHECK, None, None,
                            f"다른 세대의 선순위 보증금 확인 필요. {SRC} 표제부 ({why}), 체크리스트 1쪽 (안내서 p.25-26)"))
+    if is_collective and building_basis == "property_type":
+        # 표제부 없는 사진: 입력 유형만 믿고 집합건물로 계산했다. 다가구인데 연립·다세대를 고른 경우를 놓치지 않게 안내만 한다
+        flags.append(_flag("TITLE_SECTION_CHECK_NEEDED", LEVEL_CHECK, None, None,
+                           "스캔본·사진 등기부 (표제부가 없어 입력한 주택 유형으로 집합건물로 보고 계산함. 다가구 건물이면 "
+                           "다른 세대 보증금이 등기부에 나오지 않아 선순위 합계가 실제보다 적을 수 있음. 표제부가 나온 쪽도 올려 확인)"))
     unconfirmed = [e for e in entries if e.status == "active" and "strike_unconfirmed" in e.cancel_basis]
     if unconfirmed:
         flags.append(_flag("STRIKE_WITHOUT_CANCEL_ENTRY", LEVEL_CHECK, len(unconfirmed), 1,
