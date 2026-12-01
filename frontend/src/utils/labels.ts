@@ -81,6 +81,10 @@ export const FLAG_TEXT: Record<string, FlagText> = {
     title: '다른 세대의 선순위 보증금 확인이 필요해요',
     action: '다가구 등은 다른 세대 보증금이 등기부에 나오지 않아요. 확정일자 부여현황과 전입세대 열람으로 확인하세요.',
   },
+  TITLE_SECTION_CHECK_NEEDED: {
+    title: '등기부 표제부를 확인하지 못했어요',
+    action: '입력한 주택 유형으로 계산해서 대지권 등 표제부 내용을 확인하지 못했어요. 표제부가 나온 쪽도 올려 주세요.',
+  },
   VIOLATION_BUILDING_CHECK_NEEDED: {
     title: '위반건축물 여부를 확인해야 해요',
     action: '공공데이터에는 위반건축물 항목이 없어요. 정부24에서 건축물대장을 열람해 확인하세요.',

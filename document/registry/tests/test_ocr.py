@@ -187,6 +187,7 @@ class FakeOcrTest(unittest.TestCase):
     def test_collective_from_header(self):
         card = self.run_pages([basic_page()])["registry_card"]
         self.assertEqual((card["is_collective_building"], card["building_type_basis"]), (True, "registry"))
+        self.assertNotIn("TITLE_SECTION_CHECK_NEEDED", [f["code"] for f in self.run_pages([basic_page()])["flags"]])
 
     def test_unknown_building_uses_property_type(self):
         r = analyze_registry(blank(1), engine=FakeEngine([self.no_header_page()]), today=TODAY, property_type="아파트")
@@ -195,6 +196,16 @@ class FakeOcrTest(unittest.TestCase):
         codes = [f["code"] for f in r["flags"]]
         self.assertNotIn("HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", codes)  # 아파트인데 "다가구 등" 안내가 나오면 안 됨
         self.assertNotIn("LAND_RIGHT_CHECK_NEEDED", codes)  # 표제부를 안 읽었으니 대지권 없음으로 보지 않음
+        # 입력 유형만 믿었으므로 표제부 쪽도 올리라는 확인필요 안내 (다가구인데 연립·다세대를 고른 경우 대비)
+        flag = [f for f in r["flags"] if f["code"] == "TITLE_SECTION_CHECK_NEEDED"]
+        self.assertEqual(len(flag), 1)
+        self.assertEqual(flag[0]["level"], "확인필요")
+        self.assertIn("표제부가 나온 쪽", flag[0]["source"])
+        self.assertIn("대지권", flag[0]["source"])  # 아파트는 다가구 대신 대지권 등 표제부 내용 안내
+        self.assertNotIn("다가구", flag[0]["source"])
+        villa = analyze_registry(blank(1), engine=FakeEngine([self.no_header_page()]), today=TODAY, property_type="연립다세대")
+        src = [f for f in villa["flags"] if f["code"] == "TITLE_SECTION_CHECK_NEEDED"][0]["source"]
+        self.assertIn("다가구", src)  # 빌라는 다가구와 헷갈리기 쉬워 다른 세대 보증금 안내
 
     def test_unknown_building_without_property_type(self):
         r = self.run_pages([self.no_header_page()])
