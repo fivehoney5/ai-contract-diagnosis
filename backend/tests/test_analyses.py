@@ -22,6 +22,7 @@ class Calls:
         self.result_kwargs = None
         self.contract_arg = None
         self.registry_arg = None
+        self.registry_kw = None
 
 
 def fake_engine(calls: Calls, *, address=ADDRESS_OK) -> AnalysisEngine:
@@ -46,7 +47,7 @@ def fake_engine(calls: Calls, *, address=ADDRESS_OK) -> AnalysisEngine:
         resolve_address=lambda text, **kw: address,
         to_price_args=lambda a: {"lawd_cd": "11680", "dong": "역삼동", "building": "123"},
         analyze_price=analyze_price,
-        analyze_registry=lambda src: setattr(calls, "registry_arg", src) or REGISTRY_OK,
+        analyze_registry=lambda src, **kw: setattr(calls, "registry_arg", src) or setattr(calls, "registry_kw", kw) or REGISTRY_OK,
         build_analysis_result=build,
         normalize_type=normalize,
         analyze_contract=contract,
@@ -58,6 +59,7 @@ def test_engine_uses_registry_area_and_senior_amount():
     out = fake_engine(calls).run(AnalysisInput("서울 강남구 테헤란로 152", "아파트", 300_000_000, registry_files=[b"%PDF"]), "id1")
 
     assert calls.registry_arg == b"%PDF"  # 한 장이면 bytes 그대로
+    assert calls.registry_kw == {"property_type": "아파트"}  # 사진에 표제부가 없을 때 건물 유형 판단에 씀
     assert calls.price_kwargs["area"] == 84.97
     assert calls.price_kwargs["senior_amount_used"] == 120_000_000
     assert calls.price_kwargs["deposit"] == 300_000_000

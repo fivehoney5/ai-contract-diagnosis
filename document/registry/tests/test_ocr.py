@@ -148,6 +148,61 @@ class FakeOcrTest(unittest.TestCase):
         self.assertEqual(r["data_status_item"]["reason_code"], "PARSE_FAILED")
         self.assertIn("구 제목", r["data_status_item"]["reason"])
 
+    # ---- 일부만 읽은 등기부는 "읽음"이 아니라 판단보류 (2026-12-01 흐린 사진에서 을구 1행만 읽고 선순위 0원으로 나온 문제) ----
+
+    def assert_failed(self, r, words):
+        self.assertEqual(r["data_status_item"]["reason_code"], "PARSE_FAILED", r["data_status_item"])
+        self.assertIsNone(r["senior_amount_used"])
+        self.assertIn(words, r["data_status_item"]["reason"])
+
+    def test_header_missed_rows_dropped_fails(self):
+        # 갑구 머리글을 못 읽으면 갑구 행이 통째로 버려진다 (흐린 사진: "순위번호"를 "위변호"로 읽음)
+        p = [it for it in basic_page() if it not in GAP_HEAD]
+        self.assert_failed(self.run_pages([p]), "머리글")
+
+    def test_ranks_unread_fails(self):
+        # 을구 순위번호를 못 읽으면 을구 행이 한 덩어리로 뭉쳐 순위번호 없는 행 하나가 된다
+        p = [it for it in basic_page() if not (it[0] == "1" and it[1][0][1] == 545)]
+        self.assert_failed(self.run_pages([p]), "을구 순위번호")
+
+    def test_section_title_without_rows_fails(self):
+        # 을구 제목·머리글만 읽고 항목을 하나도 못 읽음
+        p = [it for it in basic_page() if not 530 <= it[1][0][1] <= 570]
+        self.assert_failed(self.run_pages([p]), "을구 제목은 읽었지만")
+
+    def test_gap_missing_fails(self):
+        # 갑구(소유권)를 못 읽으면 가압류·압류를 확인할 수 없다
+        p = [it for it in basic_page() if not 150 <= it[1][0][1] <= 330]
+        self.assert_failed(self.run_pages([p]), "갑구(소유권에 관한 사항)")
+
+    def test_unread_page_fails(self):
+        # 두 장 중 한 장을 하나도 못 읽으면 그 장의 권리를 놓친다
+        self.assert_failed(self.run_pages([basic_page(), [box("흐릿", 100, 100, score=0.3)]]), "2번째")
+
+    # ---- 건물 유형: 사진에 표제부·쪽 머리가 없으면 등기부만으로는 모른다 ----
+
+    def no_header_page(self):
+        return [it for it in basic_page() if "[집합건물]" not in it[0]]
+
+    def test_collective_from_header(self):
+        card = self.run_pages([basic_page()])["registry_card"]
+        self.assertEqual((card["is_collective_building"], card["building_type_basis"]), (True, "registry"))
+
+    def test_unknown_building_uses_property_type(self):
+        r = analyze_registry(blank(1), engine=FakeEngine([self.no_header_page()]), today=TODAY, property_type="아파트")
+        card = r["registry_card"]
+        self.assertEqual((card["is_collective_building"], card["building_type_basis"]), (True, "property_type"))
+        codes = [f["code"] for f in r["flags"]]
+        self.assertNotIn("HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", codes)  # 아파트인데 "다가구 등" 안내가 나오면 안 됨
+        self.assertNotIn("LAND_RIGHT_CHECK_NEEDED", codes)  # 표제부를 안 읽었으니 대지권 없음으로 보지 않음
+
+    def test_unknown_building_without_property_type(self):
+        r = self.run_pages([self.no_header_page()])
+        self.assertEqual(r["registry_card"]["building_type_basis"], "unknown")
+        flag = [f for f in r["flags"] if f["code"] == "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"][0]
+        self.assertIn("표제부를 읽지 못해", flag["source"])
+        self.assertNotIn("다가구 등은", flag["source"])
+
     @staticmethod
     def struck_image():
         img = blank(1)[0]

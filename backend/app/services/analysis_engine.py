@@ -77,7 +77,7 @@ class AnalysisEngine:
 
         registry: dict | None = None
         if data.registry_files:
-            registry = self.analyze_registry(_one_or_list(data.registry_files))
+            registry = self.analyze_registry(_one_or_list(data.registry_files), property_type=data.property_type)
         else:
             notes.append("등기부가 없어 선순위 권리를 확인하지 않았습니다.")
 

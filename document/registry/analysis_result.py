@@ -38,13 +38,18 @@ OCR_MIN_SCORE = 0.85
 
 SRC = "등기사항전부증명서 PDF"
 
+# 집합건물 등기부가 나오는 주택 유형 (서비스 입력 유형: 아파트 / 오피스텔 / 연립다세대)
+COLLECTIVE_PROPERTY_TYPES = ("아파트", "오피스텔", "연립", "다세대")
+GENERAL_PROPERTY_TYPES = ("다가구", "단독")
+
 
 def _flag(code, level, value, threshold, source) -> dict:
     return {"code": code, "level": level, "value": value, "threshold": threshold, "source": source}
 
 
 def registry_flags(summary: dict, title: dict, *, is_collective: bool, issued: date | None, today: date | None,
-                   max_age_days: int = REGISTRY_MAX_AGE_DAYS, trust_level: str = TRUST_LEVEL, entries=()) -> list[dict]:
+                   max_age_days: int = REGISTRY_MAX_AGE_DAYS, trust_level: str = TRUST_LEVEL, entries=(),
+                   building_basis: str = "registry", ocr: bool = False) -> list[dict]:
     c = summary["counts"]
     flags = []
     if c["restriction"]:
@@ -65,14 +70,25 @@ def registry_flags(summary: dict, title: dict, *, is_collective: bool, issued: d
     if summary["senior_amount_missing_ranks"]:
         flags.append(_flag("SENIOR_AMOUNT_UNREADABLE", LEVEL_CHECK, len(summary["senior_amount_missing_ranks"]), 1,
                            f"{SRC} 을구 (말소되지 않은 근저당권·전세권·임차권 중 금액을 읽지 못한 건수, 선순위 합계가 실제보다 적을 수 있음)"))
-    if is_collective and (not title["has_land_right"] or title["separate_land_registration"]):
+    # 사진은 표제부를 읽었을 때만 본다 (표제부를 안 찍은 사진에서 "대지권 없음"으로 잘못 내지 않게)
+    if is_collective and (not ocr or title.get("has_title_section", True)) and (
+            not title["has_land_right"] or title["separate_land_registration"]):
         flags.append(_flag("LAND_RIGHT_CHECK_NEEDED", LEVEL_CHECK, None, None,
                            f"{SRC} 표제부 (집합건물인데 대지권 표시 없음 또는 \"별도등기 있음\" 문구), HUG 등기부 확인 안내"))
     if not is_collective:
+        if building_basis == "unknown":
+            # 사진에 표제부·쪽 머리가 없어 건물 유형을 모름. "다가구"라고 단정하지 않는다
+            why = ("표제부를 읽지 못해 집합건물(아파트·오피스텔·연립·다세대)인지 확인하지 못함. 집합건물이 아니면 "
+                   "다른 세입자 보증금이 등기부에 나오지 않아 선순위 합계가 실제보다 적을 수 있음. 표제부가 나온 쪽을 함께 올리거나 "
+                   "확정일자 부여현황·전입세대로 선순위 보증금 확인")
+        elif building_basis == "property_type":
+            why = ("입력한 주택 유형이 다가구·단독: 다른 세입자 보증금이 등기부에 나오지 않아 "
+                   "선순위 합계가 실제보다 적을 수 있음. 확정일자 부여현황·전입세대로 선순위 보증금 확인")
+        else:
+            why = ("집합건물이 아님: 다가구 등은 다른 세입자 보증금이 등기부에 나오지 않아 "
+                   "선순위 합계가 실제보다 적을 수 있음. 확정일자 부여현황·전입세대로 선순위 보증금 확인")
         flags.append(_flag("HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", LEVEL_CHECK, None, None,
-                           f"다른 세대의 선순위 보증금 확인 필요. {SRC} 표제부 (집합건물이 아님: 다가구 등은 다른 세입자 보증금이 등기부에 나오지 않아 "
-                           "선순위 합계가 실제보다 적을 수 있음. 확정일자 부여현황·전입세대로 선순위 보증금 확인), "
-                           "체크리스트 1쪽 (안내서 p.25-26)"))
+                           f"다른 세대의 선순위 보증금 확인 필요. {SRC} 표제부 ({why}), 체크리스트 1쪽 (안내서 p.25-26)"))
     unconfirmed = [e for e in entries if e.status == "active" and "strike_unconfirmed" in e.cancel_basis]
     if unconfirmed:
         flags.append(_flag("STRIKE_WITHOUT_CANCEL_ENTRY", LEVEL_CHECK, len(unconfirmed), 1,
@@ -155,10 +171,30 @@ def _read(source, engine):
     return read_registry_images(images, engine)
 
 
+def building_type(header_text: str, title: dict, *, ocr: bool, property_type: str | None = None) -> tuple[bool, str]:
+    """(집합건물 여부, 근거). 근거는 "registry"(등기부에서 확인), "property_type"(사용자가 입력한 주택 유형),
+    "unknown"(둘 다 모름: 집합건물이 아닌 것으로 보고 다른 세대 보증금 확인 신호를 낸다).
+
+    쪽 머리 [집합건물] 줄이나 전유부분 표제부가 있으면 집합건물이다. 글자 층 PDF는 전부 읽으므로 둘 다 없으면 일반건물이다.
+    사진은 표제부·쪽 머리를 안 찍었을 수 있어 둘 다 없다고 일반건물로 단정하지 않는다 ([건물] 쪽 머리를 읽었을 때만 일반건물)."""
+    head = header_text.replace(" ", "")
+    if "[집합건물]" in head or title["has_unit_section"]:
+        return True, "registry"
+    if not ocr or "[건물]" in head:
+        return False, "registry"
+    pt = (property_type or "").replace(" ", "")
+    if any(k in pt for k in COLLECTIVE_PROPERTY_TYPES):
+        return True, "property_type"
+    if any(k in pt for k in GENERAL_PROPERTY_TYPES):
+        return False, "property_type"
+    return False, "unknown"
+
+
 def analyze_registry(source, *, today: date | None = None, max_age_days: int = REGISTRY_MAX_AGE_DAYS,
-                     trust_level: str = TRUST_LEVEL, engine=None) -> dict:
+                     trust_level: str = TRUST_LEVEL, engine=None, property_type: str | None = None) -> dict:
     """등기부(PDF, 스캔 PDF, 사진 또는 사진 여러 장의 목록. 경로, bytes, 파일 객체)를 읽어 팀 형식 조각으로 돌려준다.
-    스캔본·사진은 OCR로 읽고, OCR 평균 신뢰도가 OCR_MIN_SCORE보다 낮으면 판단보류(PARSE_FAILED)로 돌려준다.
+    스캔본·사진은 OCR로 읽고, OCR 평균 신뢰도가 OCR_MIN_SCORE보다 낮거나 일부만 읽었으면 판단보류(PARSE_FAILED)로 돌려준다.
+    property_type(사용자가 입력한 주택 유형, 예: "아파트")은 사진에 표제부가 없어 집합건물인지 모를 때만 쓴다.
     engine은 OCR 엔진을 바꿔 끼울 때만 넘긴다 (테스트용). 예외를 내지 않는다."""
     ocr_score = None
     try:
@@ -185,8 +221,8 @@ def analyze_registry(source, *, today: date | None = None, max_age_days: int = R
         return _failed("갑구·을구 항목을 찾지 못했습니다")
 
     issued = parse_date(doc.issued_text)
-    # 쪽 머리 [집합건물] 줄이 없어도 전유부분 표제부가 있으면 집합건물로 본다
-    is_collective = "[집합건물]" in doc.header_text.replace(" ", "") or title["has_unit_section"]
+    is_collective, building_basis = building_type(doc.header_text, title, ocr=ocr_score is not None,
+                                                  property_type=property_type)
     today = today or date.today()
     return {
         "data_status_item": {"part": "registry", "status": "ok", "reason_code": None, "reason": None},
@@ -207,12 +243,14 @@ def analyze_registry(source, *, today: date | None = None, max_age_days: int = R
             "earliest_security_date": summary["earliest_security_date"],
             "issued_date": issued.isoformat() if issued else None,
             "is_collective_building": is_collective,
+            "building_type_basis": building_basis,
             "ownership_history": summary["ownership_history"],
             "page_count": doc.page_count,
             "read_method": "ocr" if ocr_score is not None else "text_layer",
             "ocr_score": ocr_score,
         },
         "flags": registry_flags(summary, title, is_collective=is_collective, issued=issued, today=today,
-                                max_age_days=max_age_days, trust_level=trust_level, entries=entries),
+                                max_age_days=max_age_days, trust_level=trust_level, entries=entries,
+                                building_basis=building_basis, ocr=ocr_score is not None),
         "detail": {"entries": [e.to_dict() for e in entries]},
     }
