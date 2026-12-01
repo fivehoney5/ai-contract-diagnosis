@@ -83,7 +83,7 @@ export const FLAG_TEXT: Record<string, FlagText> = {
   },
   TITLE_SECTION_CHECK_NEEDED: {
     title: '등기부 표제부를 확인하지 못했어요',
-    action: '입력한 주택 유형으로 계산했어요. 다가구라면 다른 세대 보증금이 빠져 있을 수 있으니 표제부가 나온 쪽도 올려 주세요.',
+    action: '입력한 주택 유형으로 계산해서 대지권 등 표제부 내용을 확인하지 못했어요. 표제부가 나온 쪽도 올려 주세요.',
   },
   VIOLATION_BUILDING_CHECK_NEEDED: {
     title: '위반건축물 여부를 확인해야 해요',

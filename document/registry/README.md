@@ -71,7 +71,7 @@ price = analyze_price(..., senior_amount_used=reg["senior_amount_used"])
 | `JEONSE_RIGHT_EXISTS` | 주의 | 건수 / 1 | 말소되지 않은 전세권 |
 | `LAND_RIGHT_CHECK_NEEDED` | 확인필요 | - | 집합건물인데 대지권 표시 없음, 또는 "별도등기 있음". 스캔본·사진은 표제부를 읽었을 때만 |
 | `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED` | 확인필요 | - | 집합건물이 아님(다가구 등), 또는 사진에 표제부가 없고 주택 유형도 모름. `source` 문구는 근거에 맞춰 바뀜. "다른 세대의 선순위 보증금 확인 필요". 확정일자 부여현황·전입세대 확인 안내. 금액을 모르면 등급은 판단보류 (위험 등급 모듈) |
-| `TITLE_SECTION_CHECK_NEEDED` (신규) | 확인필요 | - | 스캔본·사진에 표제부가 없어 입력 주택 유형(아파트·오피스텔·연립·다세대)으로 집합건물로 계산함(`building_type_basis: property_type`). 다가구인데 연립·다세대를 고른 경우 다른 세대 보증금을 놓칠 수 있어 표제부 쪽도 올리라고 안내. 등급에는 반영 안 함 |
+| `TITLE_SECTION_CHECK_NEEDED` (신규) | 확인필요 | - | 스캔본·사진에 표제부가 없어 입력 주택 유형(아파트·오피스텔·연립·다세대)으로 집합건물로 계산함(`building_type_basis: property_type`). 표제부 쪽도 올리라고 안내. `source` 문구는 유형별: 연립다세대면 다가구 여부(다른 세대 보증금), 아파트·오피스텔이면 대지권 등 표제부 내용. 등급에는 반영 안 함 |
 | `REGISTRY_OUTDATED` | 주의 `[초안]` | 경과 일수 / 7 | 열람일이 분석일보다 7일 이상 전 (`max_age_days`) |
 | `SENIOR_AMOUNT_UNREADABLE` (신규) | 확인필요 | 건수 / 1 | 살아 있는 근저당권·전세권·임차권인데 금액을 못 읽음. 선순위 합계가 실제보다 적을 수 있음 |
 

@@ -201,6 +201,11 @@ class FakeOcrTest(unittest.TestCase):
         self.assertEqual(len(flag), 1)
         self.assertEqual(flag[0]["level"], "확인필요")
         self.assertIn("표제부가 나온 쪽", flag[0]["source"])
+        self.assertIn("대지권", flag[0]["source"])  # 아파트는 다가구 대신 대지권 등 표제부 내용 안내
+        self.assertNotIn("다가구", flag[0]["source"])
+        villa = analyze_registry(blank(1), engine=FakeEngine([self.no_header_page()]), today=TODAY, property_type="연립다세대")
+        src = [f for f in villa["flags"] if f["code"] == "TITLE_SECTION_CHECK_NEEDED"][0]["source"]
+        self.assertIn("다가구", src)  # 빌라는 다가구와 헷갈리기 쉬워 다른 세대 보증금 안내
 
     def test_unknown_building_without_property_type(self):
         r = self.run_pages([self.no_header_page()])
