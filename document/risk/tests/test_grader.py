@@ -158,6 +158,12 @@ class BandTest(unittest.TestCase):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.65}, cfg)[0]
         self.assertEqual((f["level"], f["threshold"]), ("주의", 0.6))
         self.assertIn("60% 이상 주의 / 70% 초과 위험", f["source"])
+        self.assertNotIn("HUG", f["source"])
+
+    def test_default_senior_source_splits_hug_and_team(self):
+        f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75})[0]
+        self.assertIn("80%는 HUG 등기부 확인 안내 기준, 70%는 팀 기준", f["source"])
+        self.assertNotIn("초안", f["source"])
 
 
 class GradeTest(unittest.TestCase):
