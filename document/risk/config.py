@@ -33,10 +33,10 @@ SPECIAL_TERMS_CHECK_NEEDED = "SPECIAL_TERMS_CHECK_NEEDED"
 
 @dataclass(frozen=True)
 class RiskConfig:
-    # 전세가율(보증금/시세): caution 이상 주의, danger 초과 위험 (정현 2026-11-26, 70% 구간은 팀 답변 대기)
+    # 전세가율(보증금/시세): caution 이상 주의, danger 초과 위험 (팀 확정 2026-11-27)
     jeonse_caution: float = 0.7
     jeonse_danger: float = 0.8
-    # 선순위 부담률((선순위+보증금)/시세): 같은 구간 (기준표 초안 0.6/0.7과 다름, 팀 안건)
+    # 선순위 부담률((선순위+보증금)/시세): 같은 구간 (팀 확정 2026-11-27, 기준표 초안 0.6/0.7 대신 0.7/0.8)
     senior_caution: float = 0.7
     senior_danger: float = 0.8
 
@@ -85,7 +85,13 @@ def jeonse_source(cfg: RiskConfig) -> str:
             f"{_pct(cfg.jeonse_danger)} 초과 위험 (팀 기준)")
 
 
+# HUG 등기부 확인 안내의 "선순위+보증금 80% 이하 안전". 위험 경계가 이 값일 때만 HUG를 출처로 적는다
+HUG_SAFE_LIMIT = 0.8
+
+
 def senior_source(cfg: RiskConfig) -> str:
-    # docs/examples/analysis-result-ok.json 문구와 같음. 출처 문구 변경은 risk-rules.md 팀 안건 6번
-    return (f"HUG 전세보증금반환보증 기준 (선순위+보증금)/주택가격, {_pct(cfg.senior_caution)} 이상 주의 / "
-            f"{_pct(cfg.senior_danger)} 초과 위험 (팀 기준)")
+    # docs/examples/analysis-result-ok.json 문구와 같음. 80%는 HUG 등기부 확인 안내, 70%는 팀 기준 (risk-rules.md 안건 6번)
+    band = f"(선순위+보증금)/주택가격, {_pct(cfg.senior_caution)} 이상 주의 / {_pct(cfg.senior_danger)} 초과 위험"
+    if cfg.senior_danger == HUG_SAFE_LIMIT:
+        return f"{band} ({_pct(HUG_SAFE_LIMIT)}는 HUG 등기부 확인 안내 기준, {_pct(cfg.senior_caution)}는 팀 기준)"
+    return f"{band} (팀 기준)"
