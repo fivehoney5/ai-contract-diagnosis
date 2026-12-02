@@ -1,6 +1,7 @@
 """분석 결과 저장소. DB가 정해지기 전까지 표준 라이브러리 SQLite를 씁니다.
 
 업로드한 원본 파일(계약서, 등기부)은 저장하지 않고, 입력 요약과 결과만 저장합니다.
+등기부 재확인 분석은 일반 분석과 같은 표에 저장하고, 처음 분석 id(recheck_of)와 비교 결과(comparison_json)를 함께 남깁니다.
 """
 
 import json
@@ -27,6 +28,11 @@ class AnalysisStore:
                     notes_json TEXT NOT NULL
                 )"""
             )
+            # 재확인 칸이 없던 예전 DB에 칸을 더합니다
+            have = {r[1] for r in conn.execute("PRAGMA table_info(analyses)")}
+            for column in ("recheck_of", "comparison_json"):
+                if column not in have:
+                    conn.execute(f"ALTER TABLE analyses ADD COLUMN {column} TEXT")
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
@@ -35,10 +41,22 @@ class AnalysisStore:
     def _conn(self):
         return _noop(self._memory) if self._memory is not None else closing(self._connect())
 
-    def save(self, analysis_id: str, created_at: str, input_summary: dict, result: dict, notes: list[str]) -> None:
+    def save(
+        self,
+        analysis_id: str,
+        created_at: str,
+        input_summary: dict,
+        result: dict,
+        notes: list[str],
+        *,
+        recheck_of: str | None = None,
+        comparison: dict | None = None,
+    ) -> None:
         with self._conn() as conn:
             conn.execute(
-                "INSERT INTO analyses VALUES (?, ?, ?, ?, ?, ?)",
+                """INSERT INTO analyses (analysis_id, created_at, grade, input_json, result_json, notes_json,
+                                         recheck_of, comparison_json)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     analysis_id,
                     created_at,
@@ -46,6 +64,8 @@ class AnalysisStore:
                     json.dumps(input_summary, ensure_ascii=False),
                     json.dumps(result, ensure_ascii=False),
                     json.dumps(notes, ensure_ascii=False),
+                    recheck_of,
+                    None if comparison is None else json.dumps(comparison, ensure_ascii=False),
                 ),
             )
             conn.commit()
@@ -53,27 +73,34 @@ class AnalysisStore:
     def get(self, analysis_id: str) -> dict[str, Any] | None:
         with self._conn() as conn:
             row = conn.execute(
-                "SELECT analysis_id, created_at, input_json, result_json, notes_json FROM analyses WHERE analysis_id = ?",
+                """SELECT analysis_id, created_at, input_json, result_json, notes_json, recheck_of, comparison_json
+                   FROM analyses WHERE analysis_id = ?""",
                 (analysis_id,),
             ).fetchone()
         if row is None:
             return None
-        return {
+        found = {
             "analysis_id": row[0],
             "created_at": row[1],
             "input": json.loads(row[2]),
             "result": json.loads(row[3]),
             "notes": json.loads(row[4]),
         }
+        if row[5]:  # 재확인 분석이면 처음 분석 id와 비교 결과를 붙입니다
+            found["recheck_of"] = row[5]
+            found["comparison"] = json.loads(row[6]) if row[6] else None
+        return found
 
     def list_recent(self, limit: int = 20) -> list[dict[str, Any]]:
         with self._conn() as conn:
             rows = conn.execute(
-                "SELECT analysis_id, created_at, grade, input_json FROM analyses ORDER BY created_at DESC LIMIT ?",
+                """SELECT analysis_id, created_at, grade, input_json, recheck_of FROM analyses
+                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
                 (limit,),
             ).fetchall()
         return [
-            {"analysis_id": r[0], "created_at": r[1], "grade": r[2], "address": json.loads(r[3]).get("address")}
+            {"analysis_id": r[0], "created_at": r[1], "grade": r[2], "address": json.loads(r[3]).get("address"),
+             "recheck_of": r[4]}
             for r in rows
         ]
 
