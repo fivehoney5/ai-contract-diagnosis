@@ -262,6 +262,17 @@ def test_other_tenant_note_cases():
     assert "더해 계산했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": 1}}, 1)
     assert "넣지 못했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": None}}, 1)
     assert "반영하지 않았습니다" in _other_tenant_note({"flags": [], "price_card": {"senior_amount_used": 1}}, 1)
+    for status in ("not_provided", "failed"):  # 등기부가 없거나 못 읽으면 다가구인지 모름
+        no_registry = {"flags": [], "data_status": {"items": [{"part": "registry", "status": status}]}}
+        assert "등기부를 확인하지 못해" in _other_tenant_note(no_registry, 1)
+
+
+def test_other_tenant_note_without_registry_real_grader():
+    real = AnalysisEngine.from_document_modules()
+    engine = replace(real, resolve_address=lambda text, **kw: {"status": "failed", "reason_code": "ADDRESS_NOT_FOUND",
+                                                               "reason": "없음", "address": None}, enrich_report=None)
+    out = engine.run(AnalysisInput("가상 주소", "연립다세대", 1, other_tenant_deposits=5), "nr")
+    assert any("등기부를 확인하지 못해" in n for n in out.notes)
 
 
 def test_engine_passes_other_tenant_deposits():
