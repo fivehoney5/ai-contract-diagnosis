@@ -4,6 +4,7 @@ import sys
 
 from .clause_review import review_extracted_clause
 from .grounded_explanation import rank_trust_evidence
+from .public_evidence import OTHER_TENANT_EVIDENCE, resolve_evidence
 from .registry_evidence import (
     load_registry_guides,
     load_restriction_guides,
@@ -14,6 +15,7 @@ from .registry_evidence import (
     search_restriction_guides,
     search_trust_guides,
 )
+from .report_retrieval import lease_right_citations
 
 
 def build_senior_burden_card(flag, price_card):
@@ -108,6 +110,8 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         elif code == "LEASE_RIGHT_REGISTERED":
             guides = load_lease_right_guides() if lease_right_guides is None else lease_right_guides
             evidence = search_lease_right_guides(guides)
+            if lease_right_guides is None:
+                evidence.extend(lease_right_citations())
             cards.append({
                 "code": code,
                 "level": flag["level"],
@@ -119,6 +123,20 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         elif code == "TRUST_REGISTERED":
             guides = load_trust_guides() if trust_guides is None else trust_guides
             cards.append(build_trust_card(flag, search_trust_guides(guides), select_explanation))
+        elif code == "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED":
+            cards.append({
+                "code": code,
+                "level": flag["level"],
+                "title": "다른 세대 선순위 보증금 확인",
+                "description": "등기부만으로는 다른 세대의 임대차 보증금을 확인하기 어려워요.",
+                "actions": [
+                    "전입세대확인서에서 전입 세대를 확인해 주세요.",
+                    "보증금 금액은 임대인에게 확정일자 부여현황을 요청해 확인해 주세요.",
+                    "사진 등기부에서 건물 유형을 확인하기 어렵다면 표제부가 나온 쪽을 함께 올려 주세요.",
+                    "확인한 합계를 업로드 화면의 「다른 세대의 선순위 보증금 합계」에 입력해 다시 분석해 주세요.",
+                ],
+                "evidence": resolve_evidence(OTHER_TENANT_EVIDENCE),
+            })
         elif code == "SPECIAL_TERMS_CHECK_NEEDED":
             cards.append({
                 "code": flag["code"],
