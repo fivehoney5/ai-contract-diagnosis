@@ -25,5 +25,5 @@ class AdditionalRegistryCardTests(unittest.TestCase):
         self.assertEqual(result["grade"], sample["grade"])
         self.assertEqual(result["flags"], sample["flags"])
         lease, restriction = result["report_cards"]
-        self.assertEqual([item["id"] for item in lease["evidence"]], ["guide:hug:lease-right"])
+        self.assertEqual([item["id"] for item in lease["evidence"]], ["guide:hug:lease-right", "law:001248:제3조의3", "qna:5313"])
         self.assertEqual([item["id"] for item in restriction["evidence"]], ["guide:hug:ownership-restriction"])
