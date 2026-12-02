@@ -4,6 +4,8 @@ import sys
 
 from .clause_review import review_extracted_clause
 from .grounded_explanation import rank_trust_evidence
+from .grounded_draft import apply_grounded_draft
+from .public_evidence import OTHER_TENANT_EVIDENCE, resolve_evidence
 from .registry_evidence import (
     load_registry_guides,
     load_restriction_guides,
@@ -14,6 +16,8 @@ from .registry_evidence import (
     search_restriction_guides,
     search_trust_guides,
 )
+from .report_retrieval import lease_right_citations
+from .runtime_retrieval import evidence_for
 
 
 def build_senior_burden_card(flag, price_card):
@@ -77,7 +81,7 @@ def build_trust_card(flag, evidence, select_explanation=None):
     }
 
 
-def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None, select_explanation=None):
+def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None, select_explanation=None, retrieve=None, compose=None):
     cards = []
     seen = set()
     for flag in analysis.get("flags", []):
@@ -108,6 +112,8 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         elif code == "LEASE_RIGHT_REGISTERED":
             guides = load_lease_right_guides() if lease_right_guides is None else lease_right_guides
             evidence = search_lease_right_guides(guides)
+            if lease_right_guides is None:
+                evidence.extend(lease_right_citations() if retrieve is None else evidence_for('lease', retrieve))
             cards.append({
                 "code": code,
                 "level": flag["level"],
@@ -118,7 +124,24 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             })
         elif code == "TRUST_REGISTERED":
             guides = load_trust_guides() if trust_guides is None else trust_guides
-            cards.append(build_trust_card(flag, search_trust_guides(guides), select_explanation))
+            evidence = search_trust_guides(guides)
+            if trust_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("trust", retrieve))
+            card = build_trust_card(flag, evidence, select_explanation if compose is None else None)
+            cards.append(apply_grounded_draft(card, topic="trust", compose=compose))
+        elif code == "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED":
+            cards.append({
+                "code": code,
+                "level": flag["level"],
+                "title": "다른 세대 선순위 보증금 확인",
+                "description": "등기부만으로는 다른 세대의 임대차 보증금을 확인하기 어려워요.",
+                "actions": [
+                    "전입세대확인서에서 전입 세대를 확인해 주세요.",
+                    "보증금 금액은 임대인에게 확정일자 부여현황을 요청해 확인해 주세요.",
+                ],
+                "evidence": (evidence_for("other_tenants", retrieve) if retrieve is not None else [])
+                or resolve_evidence(OTHER_TENANT_EVIDENCE),
+            })
         elif code == "SPECIAL_TERMS_CHECK_NEEDED":
             cards.append({
                 "code": flag["code"],
@@ -136,11 +159,14 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
     }
 
 
-def enrich_analysis_result(analysis, *, select_explanation=None):
+def enrich_analysis_result(analysis, *, select_explanation=None, retrieve=None, compose=None):
     """Add report cards and local clause review before persisting the analysis."""
-    result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation)["report_cards"]}
+    result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation, retrieve=retrieve, compose=compose)["report_cards"]}
     if analysis.get("special_terms") is not None:
-        result["clause_review"] = review_extracted_clause(analysis["special_terms"])
+        review = review_extracted_clause(analysis["special_terms"], retrieve=retrieve)
+        if review.get("suggestion"):
+            review = apply_grounded_draft(review, topic="security_interest", compose=compose)
+        result["clause_review"] = review
     return result
 
 

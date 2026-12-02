@@ -1,0 +1,42 @@
+import unittest
+
+from ai.corpus_search import KNOWLEDGE_BASE, _read_records, search_public_corpus
+
+
+CASES = (
+    ("law", "확정일자 부여현황 다른 세대 보증금 임대차 정보제공", "law:001248:제3조의6"),
+    ("law", "확정일자 부여현황 다른 세대 보증금 임대차 정보제공", "law:004950:제6조"),
+    ("qna", "새로운 세입자가 들어오면 보증금을 돌려준다고 합니다", "qna:2464"),
+    ("law", "임차권등기명령 보증금 반환", "law:001248:제3조의3"),
+    ("qna", "묵시적 갱신 계약갱신 임대인 임차인 갱신 의사", "qna:2472"),
+    ("law", "전세사기피해자 결정 요건", "law:014450:제3조"),
+    ("law", "소액임차인 최우선변제 일정액 범위", "law:004950:제10조"),
+)
+
+
+class CorpusSearchTests(unittest.TestCase):
+    def test_all_committed_collections_are_read(self):
+        for source_type, minimum_count in (("law", 252), ("qna", 95)):
+            with self.subTest(source_type=source_type):
+                records = _read_records(KNOWLEDGE_BASE, source_type)
+                self.assertGreaterEqual(len(records), minimum_count)
+                self.assertEqual(len(records), len({record.id for record in records}))
+
+    def test_expected_public_sources_appear_in_top_three(self):
+        for source_type, query, expected_id in CASES:
+            with self.subTest(source_type=source_type, query=query, expected=expected_id):
+                results = search_public_corpus(query, source_type=source_type, limit=3)
+                self.assertIn(expected_id, [item.id for item in results])
+                self.assertTrue(all(
+                    item.source_type == source_type and item.url.startswith("https://")
+                    for item in results
+                ))
+
+    def test_empty_unmatched_and_zero_limit_queries(self):
+        for query, limit in (("", 3), ("🧪", 3), ("qqqqqqqqqq", 3), ("보증금", 0)):
+            with self.subTest(query=query, limit=limit):
+                self.assertEqual(search_public_corpus(query, source_type="law", limit=limit), [])
+
+    def test_invalid_collection(self):
+        with self.assertRaises(ValueError):
+            search_public_corpus("보증금", source_type="unknown")

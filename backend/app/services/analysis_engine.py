@@ -7,6 +7,7 @@
 import sys
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any
 
@@ -44,10 +45,15 @@ class AnalysisEngine:
     enrich_report: Callable[[dict], dict] | None = None
 
     @classmethod
-    def from_document_modules(cls) -> "AnalysisEngine":
+    def from_document_modules(
+        cls, *, select_explanation: Callable[[dict], str | None] | None = None,
+        search_mode: str = "bm25",
+        compose: Callable[[dict], dict | None] | None = None,
+    ) -> "AnalysisEngine":
         if str(REPO_ROOT) not in sys.path:
             sys.path.insert(0, str(REPO_ROOT))
         from ai.report_cards import enrich_analysis_result
+        from ai.runtime_retrieval import make_retriever
         from document.address import resolve_address, to_price_args
         from document.price import analyze_price
         from document.price.rtms_client import normalize_type
@@ -64,7 +70,10 @@ class AnalysisEngine:
             build_analysis_result=build_analysis_result,
             normalize_type=normalize_type,
             analyze_contract=analyze_contract,
-            enrich_report=enrich_analysis_result,
+            enrich_report=partial(
+                enrich_analysis_result, select_explanation=select_explanation,
+                retrieve=make_retriever(search_mode), compose=compose,
+            ),
         )
 
     def check_property_type(self, property_type: str) -> None:

@@ -4,10 +4,28 @@ import re
 import sys
 
 from .demo_clause_review import review_demo_clause
+from .public_evidence import DEPOSIT_RETURN_EVIDENCE, resolve_evidence
+from .runtime_retrieval import evidence_for
 
 SHORT_CLAUSE = "임대인은 잔금 지급일까지 임차주택에 저당권 등 담보권을 설정하지 않는다."
 COVERED_CLAUSE = "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다."
 RELATED = re.compile(r"담보|저당권|근저당")
+DEPOSIT_RETURN = re.compile(r"보증금[^.!?]*(?:반환|돌려)")
+RETURN_DEFERRAL = re.compile(
+    r"(?:새(?:로운)?|다음)(?:임차인|세입자)[^.!?]*(?:때|뒤|후)[^.!?]*(?:반환|돌려)"
+    r"|(?:반환|돌려주)[^.!?]*(?:미룰수|유예할수|연기할수)"
+    r"|(?:계약종료(?:일)?|임대차종료(?:일)?|계약만료(?:일)?)"
+    r"(?:로부터|부터|후)\d+(?:개월|일)이내"
+)
+DEFERRAL_EXCEPTION = re.compile(r"미루지않|유예하지않|연기하지않|(?:미룰|유예할|연기할)수없|관계없이|무관하게")
+
+
+def _mentions_return_deferral(text):
+    return (
+        DEPOSIT_RETURN.search(text)
+        and RETURN_DEFERRAL.search(text)
+        and not DEFERRAL_EXCEPTION.search(text)
+    )
 
 
 def _normalize(text):
@@ -23,7 +41,7 @@ def _review_required(description=None):
     }
 
 
-def review_extracted_clause(special_terms):
+def review_extracted_clause(special_terms, *, retrieve=None):
     terms = special_terms or {}
     statuses = terms.get("section_status") or {}
     if (
@@ -60,6 +78,14 @@ def review_extracted_clause(special_terms):
                     text = _normalize(COVERED_CLAUSE)
             clauses.append(text)
 
+    if any(_mentions_return_deferral(text) for text in clauses):
+        result = _review_required(
+            "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
+            "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
+        )
+        result["evidence"] = (evidence_for("return_delay", retrieve) if retrieve is not None else []) or resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
+        return result
+
     related = [text for text in clauses if RELATED.search(text)]
     if related == [_normalize(SHORT_CLAUSE)]:
         demo = review_demo_clause("balance_only")
@@ -67,7 +93,7 @@ def review_extracted_clause(special_terms):
             "status": "suggest_example",
             "description": "확인한 특약은 담보권 설정을 잔금일까지 제한해요. 전입신고와 확정일자 약정일을 기준으로 제한 기간을 확인해 보세요.",
             "suggestion": demo["suggestion"],
-            "evidence": demo["evidence"],
+            "evidence": (evidence_for("security_interest", retrieve) if retrieve is not None else []) or demo["evidence"],
         }
     if related and all(text == _normalize(COVERED_CLAUSE) for text in related):
         return {

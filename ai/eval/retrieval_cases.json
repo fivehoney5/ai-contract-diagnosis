@@ -1,0 +1,83 @@
+[
+  {
+    "id": "other-deposits",
+    "source_type": "law",
+    "query": "같은 다가구 건물에 먼저 들어온 세대들의 보증금 액수를 어디에서 알아볼 수 있나요?",
+    "expected_ids": [
+      "law:001248:제3조의6",
+      "law:004950:제6조"
+    ]
+  },
+  {
+    "id": "landlord-disclosure",
+    "source_type": "law",
+    "query": "집주인은 계약을 맺을 때 예전에 맺은 임대차 정보나 납세증명서를 보여 줘야 하나요?",
+    "expected_ids": [
+      "law:001248:제3조의7"
+    ]
+  },
+  {
+    "id": "move-before-refund",
+    "source_type": "law",
+    "query": "계약이 끝났는데 돈을 못 받아서 이사 전에 권리를 확보할 수 있는 절차를 찾고 있어요.",
+    "expected_ids": [
+      "law:001248:제3조의3"
+    ]
+  },
+  {
+    "id": "renewal-right",
+    "source_type": "law",
+    "query": "세입자가 한 번 더 살겠다고 요구할 수 있는 근거는 무엇인가요?",
+    "expected_ids": [
+      "law:001248:제6조의3"
+    ]
+  },
+  {
+    "id": "victim-eligibility",
+    "source_type": "law",
+    "query": "전세사기 피해자로 인정받으려면 어떤 조건을 갖춰야 하나요?",
+    "expected_ids": [
+      "law:014450:제3조"
+    ]
+  },
+  {
+    "id": "new-tenant-condition",
+    "source_type": "qna",
+    "query": "집주인이 다음 사람과 계약을 해야 제 돈을 돌려준대요.",
+    "expected_ids": [
+      "qna:2464"
+    ]
+  },
+  {
+    "id": "remaining-in-home",
+    "source_type": "qna",
+    "query": "계약은 끝났고 돈은 못 돌려받았는데 계속 살면 월세는 내나요?",
+    "expected_ids": [
+      "qna:2478"
+    ]
+  },
+  {
+    "id": "silent-renewal",
+    "source_type": "qna",
+    "query": "계약 끝날 때 집주인도 저도 아무 연락을 안 했어요.",
+    "expected_ids": [
+      "qna:2472"
+    ]
+  },
+  {
+    "id": "deposit-increase",
+    "source_type": "qna",
+    "query": "보증금을 올려 주면 기존에 갖고 있던 우선변제권으로 오른 부분까지 보호받나요?",
+    "expected_ids": [
+      "qna:2475"
+    ]
+  },
+  {
+    "id": "late-registration",
+    "source_type": "qna",
+    "query": "입주한 뒤 전입신고를 늦게 했는데 그 사이 집에 저당권이 생겼어요.",
+    "expected_ids": [
+      "qna:2466"
+    ]
+  }
+]
