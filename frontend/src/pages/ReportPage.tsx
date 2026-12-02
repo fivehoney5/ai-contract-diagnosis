@@ -83,6 +83,9 @@ function Report({ record }: { record: AnalysisRecord }) {
   const priceItem = r.data_status.items.find((i) => i.part === 'price')
   // 등기부 사진을 일부만 읽었거나 신뢰도가 낮으면 서버가 reason에 이유를 적어 준다 (PR #35)
   const registryItem = r.data_status.items.find((i) => i.part === 'registry')
+  const hold = r.grade === '판단보류'
+  // 근린생활시설 등 비주거 호실이면 시세·등기부가 빠져도 등급이 판단보류가 아니라 최소 주의다 (PR #44, 팀 합의 2026-12-02)
+  const nonResidential = r.flags.find((f) => f.code === 'NON_RESIDENTIAL')
 
   return (
     <article className="report">
@@ -123,28 +126,46 @@ function Report({ record }: { record: AnalysisRecord }) {
 
       <div className="report__body">
         <div className="report__main">
-          {r.grade === '판단보류' && (
+          {nonResidential && (
+            <section className="notice notice--caution" aria-labelledby="non-residential">
+              <h2 id="non-residential">주거용이 아닌 호실이에요 (근린생활시설 등)</h2>
+              <p>
+                HUG 전세보증금반환보증 대상에서 제외되는 용도예요. 전입신고·보증보험 가입이 어려울 수 있어요.{' '}
+                {/* 주소 불일치면 등급 모듈이 근생보다 먼저 판단보류로 정한다. 그때 "최소 주의"라고 쓰면 등급과 어긋난다 */}
+                {hold
+                  ? r.flags.some((f) => f.code === 'REGISTRY_ADDRESS_MISMATCH')
+                    ? '다만 입력한 주소와 등기부 주소가 달라 등급은 「판단보류」예요.'
+                    : '다만 다른 이유로 등급은 「판단보류」예요.'
+                  : '그래서 등급을 최소 「주의」로 정했어요.'}{' '}
+                계약 전에 건축물대장에서 계약할 호실의 용도를 꼭 확인하세요.
+              </p>
+            </section>
+          )}
+
+          {/* 빠진 자료 안내는 등급과 상관없이 띄운다. 근생이라 등급이 주의여도 시세·등기부가 빠졌으면 알려야 한다 (PR #44) */}
+          {(hold || missing.length > 0) && (
             <section className="notice notice--hold">
-              <h2>등급을 정하지 못한 이유</h2>
+              <h2>{hold ? '등급을 정하지 못한 이유' : '빠진 자료가 있어요'}</h2>
+              {!hold && <p>아래 자료가 없어 그 부분의 위험은 확인하지 못했어요. 등급은 확인한 내용만으로 정했어요.</p>}
               <ul>
                 {missing.map((i) => (
                   <li key={i.part}>
                     <strong>{PART_LABEL[i.part]}</strong>: {partReason(i)}
                   </li>
                 ))}
-                {r.flags.some((f) => f.code === 'REGISTRY_ADDRESS_MISMATCH') && (
+                {hold && r.flags.some((f) => f.code === 'REGISTRY_ADDRESS_MISMATCH') && (
                   <li>
                     <strong>주소</strong>: {flagText('REGISTRY_ADDRESS_MISMATCH').title}
                   </li>
                 )}
-                {r.flags.some((f) => f.code === 'HIDDEN_SENIOR_CLAIM_CHECK_NEEDED') && (
+                {hold && r.flags.some((f) => f.code === 'HIDDEN_SENIOR_CLAIM_CHECK_NEEDED') && (
                   <li>
                     <strong>선순위</strong>: 집합건물이 아니거나(다가구 등) 등기부 사진으로 건물 유형을 확인하지 못해, 다른 세대
                     보증금을 알아야 선순위 부담률을 계산할 수 있어요. 새 분석에서 「다른 세대의 선순위 보증금 합계」를
                     입력하면 다시 계산해요.
                   </li>
                 )}
-                {missing.length === 0 && card?.senior_burden_ratio === null && (
+                {hold && missing.length === 0 && card?.senior_burden_ratio === null && (
                   <li>
                     <strong>선순위</strong>: 선순위 금액을 몰라 부담률을 계산하지 못했어요.
                   </li>
