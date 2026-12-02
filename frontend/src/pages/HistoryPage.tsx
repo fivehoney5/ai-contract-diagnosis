@@ -23,7 +23,7 @@ export function HistoryPage() {
     <div className="history">
       <header className="page-head">
         <h1>분석 이력</h1>
-        <p className="lede">지금까지 분석한 계약이에요. 같은 집을 다시 분석하면 새 줄로 남아요.</p>
+        <p className="lede">지금까지 분석한 계약이에요. 같은 집을 다시 분석하거나 등기부를 다시 확인하면 새 줄로 남아요.</p>
       </header>
 
       {error ? (
@@ -49,7 +49,10 @@ export function HistoryPage() {
                 <GradeSeal grade={a.grade} size="sm" />
                 <span className="history__main">
                   <span className="history__addr">{a.address ?? '주소 없음'}</span>
-                  <span className="history__meta">등급 {a.grade ?? '알 수 없음'}</span>
+                  <span className="history__meta">
+                    등급 {a.grade ?? '알 수 없음'}
+                    {a.recheck_of && ' · 등기부 재확인'}
+                  </span>
                 </span>
                 <time dateTime={a.created_at}>{formatDateTime(a.created_at)}</time>
               </Link>

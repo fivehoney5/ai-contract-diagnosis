@@ -4,6 +4,7 @@ import { ApiError, getAnalysis } from '../api'
 import { ClauseReviewView } from '../components/ClauseReviewView'
 import { FlagView } from '../components/FlagView'
 import { GradeSeal } from '../components/GradeSeal'
+import { RecheckForm, RecheckResult } from '../components/Recheck'
 import { formatDate, formatDateTime, formatKRW, formatPercent } from '../utils/format'
 import { PART_LABEL, REASON_LABEL, TERMS_WARNING_LABEL, flagText } from '../utils/labels'
 import type { AnalysisRecord, ClauseReview, DataStatusItem, Grade, SpecialTerms } from '../types/analysis'
@@ -126,6 +127,8 @@ function Report({ record }: { record: AnalysisRecord }) {
 
       <div className="report__body">
         <div className="report__main">
+          {record.recheck_of && <RecheckResult baseId={record.recheck_of} comparison={record.comparison} />}
+
           {nonResidential && (
             <section className="notice notice--caution" aria-labelledby="non-residential">
               <h2 id="non-residential">주거용이 아닌 호실이에요 (근린생활시설 등)</h2>
@@ -211,6 +214,9 @@ function Report({ record }: { record: AnalysisRecord }) {
               </ul>
             </section>
           )}
+
+          {/* 재확인 결과에서 다시 올려도 처음 분석과 비교한다 */}
+          <RecheckForm baseId={record.recheck_of ?? record.analysis_id} />
         </div>
 
         <aside className="report__side">

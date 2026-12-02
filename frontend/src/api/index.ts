@@ -1,4 +1,4 @@
-// 화면에서 서버를 부르는 입구. backend/app/api/routes/analyses.py의 세 API만 쓴다.
+// 화면에서 서버를 부르는 입구. backend/app/api/routes/analyses.py의 API만 쓴다.
 // 개발 중에는 vite.config.ts의 프록시가 /api를 FastAPI로 넘긴다.
 import type { AnalysisListItem, AnalysisRecord, AnalysisRequest } from '../types/analysis'
 
@@ -55,6 +55,19 @@ export function createAnalysis(req: AnalysisRequest, signal?: AbortSignal): Prom
   req.registry_files.forEach((f) => form.append('registry_file', f))
   req.contract_files.forEach((f) => form.append('contract_files', f))
   return request<AnalysisRecord>('/analyses', { method: 'POST', body: form, signal })
+}
+
+/** 새로 뗀 등기부로 다시 분석하고 처음 분석과 비교한다. 주소·보증금 등은 서버가 처음 분석 값을 그대로 쓴다 */
+export function recheckAnalysis(
+  id: string,
+  registryFiles: File[],
+  contractFiles: File[],
+  signal?: AbortSignal,
+): Promise<AnalysisRecord> {
+  const form = new FormData()
+  registryFiles.forEach((f) => form.append('registry_file', f))
+  contractFiles.forEach((f) => form.append('contract_files', f))
+  return request<AnalysisRecord>(`/analyses/${encodeURIComponent(id)}/recheck`, { method: 'POST', body: form, signal })
 }
 
 export function getAnalysis(id: string): Promise<AnalysisRecord> {

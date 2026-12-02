@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router'
 import { createAnalysis } from '../api'
 import { DropZone } from '../components/DropZone'
 import { ProgressSteps } from '../components/ProgressSteps'
-import { ACCEPTED_TYPES } from '../utils/files'
+import { checkFiles } from '../utils/files'
 import { formatKRW } from '../utils/format'
 import type { HousingType } from '../types/analysis'
 
@@ -17,14 +17,6 @@ const STEPS = [
 ]
 
 const HOUSING_TYPES: HousingType[] = ['연립다세대', '오피스텔', '아파트']
-
-function checkFiles(label: string, files: File[]): string | null {
-  const heic = files.find((f) => /\.hei[cf]$/i.test(f.name) || f.type === 'image/heic' || f.type === 'image/heif')
-  if (heic) return `${label}: 아이폰 HEIC 사진은 읽지 못해요. JPG로 바꿔서 올려 주세요.`
-  const bad = files.find((f) => !ACCEPTED_TYPES.includes(f.type))
-  if (bad) return `${label}: ${bad.name}은(는) 받지 않는 형식이에요. PDF, JPG, PNG, WEBP만 올려 주세요.`
-  return null
-}
 
 export function UploadPage() {
   const navigate = useNavigate()
