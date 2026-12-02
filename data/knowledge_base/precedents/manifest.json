@@ -1,0 +1,62 @@
+{
+  "source": "국가법령정보 공동활용 Open API 판례 (target=prec, 본문 검색)",
+  "collected_at": "2026-12-02T22:08:14+09:00",
+  "file": "supreme_court.jsonl",
+  "record_count": 39,
+  "filters": {
+    "court": "대법원",
+    "must_mention_any": [
+      "주택임대차보호법",
+      "주택임대차",
+      "임차주택",
+      "전세권",
+      "전세보증금",
+      "전세사기"
+    ],
+    "excluded": "상가건물 임대차만 다룬 판례",
+    "max_per_topic": 8
+  },
+  "topics": [
+    {
+      "name": "대항력",
+      "query": "주택임대차보호법 대항력",
+      "kept": 8
+    },
+    {
+      "name": "우선변제권·확정일자",
+      "query": "우선변제권 확정일자",
+      "kept": 8
+    },
+    {
+      "name": "보증금 반환",
+      "query": "주택 임대차보증금 반환",
+      "kept": 8
+    },
+    {
+      "name": "임차권등기명령",
+      "query": "임차권등기명령",
+      "kept": 8
+    },
+    {
+      "name": "전세권·근저당 순위",
+      "query": "전세권 근저당권 순위",
+      "kept": 7
+    },
+    {
+      "name": "소액임차인 최우선변제",
+      "query": "소액임차인 최우선변제",
+      "kept": 8
+    },
+    {
+      "name": "전입신고와 근저당",
+      "query": "주택임대차 전입신고 근저당",
+      "kept": 8
+    },
+    {
+      "name": "전세사기",
+      "query": "전세사기",
+      "kept": 3
+    }
+  ],
+  "fields_not_stored": "판례내용(전문)"
+}
