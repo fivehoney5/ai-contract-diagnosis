@@ -129,6 +129,8 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
                 "actions": [
                     "전입세대확인서에서 전입 세대를 확인해 주세요.",
                     "보증금 금액은 임대인에게 확정일자 부여현황을 요청해 확인해 주세요.",
+                    "사진 등기부에서 건물 유형을 확인하기 어렵다면 표제부가 나온 쪽을 함께 올려 주세요.",
+                    "확인한 합계를 업로드 화면의 「다른 세대의 선순위 보증금 합계」에 입력해 다시 분석해 주세요.",
                 ],
                 "evidence": resolve_evidence(OTHER_TENANT_EVIDENCE),
             })

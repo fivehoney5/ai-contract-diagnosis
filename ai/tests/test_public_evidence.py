@@ -30,6 +30,11 @@ class PublicEvidenceTests(unittest.TestCase):
                 self.assertEqual(result["grade"], original["grade"])
                 self.assertEqual(result["flags"], original["flags"])
                 card, = result["report_cards"]
+                self.assertTrue(any("표제부가 나온 쪽" in action for action in card["actions"]))
+                self.assertTrue(any(
+                    "「다른 세대의 선순위 보증금 합계」" in action and "다시 분석" in action
+                    for action in card["actions"]
+                ))
                 self.assertEqual(
                     [item["id"] for item in card["evidence"]],
                     ["law:001248:제3조의6", "law:004950:제6조"],
