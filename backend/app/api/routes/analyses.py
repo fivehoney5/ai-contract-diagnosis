@@ -44,6 +44,10 @@ def create_analysis(
     area_m2: Annotated[float | None, Form(gt=0, description="전용면적(㎡). 없으면 등기부 값을 씀")] = None,
     dong_nm: Annotated[str | None, Form(description="동. 주소에 없을 때만")] = None,
     ho_nm: Annotated[str | None, Form(description="호. 주소에 없을 때만")] = None,
+    other_tenant_deposits: Annotated[
+        int | None,
+        Form(ge=0, description="다가구 등에서 다른 세대 보증금 합계(원). 확정일자 부여현황·전입세대 열람으로 확인한 값. 넣으면 선순위에 더함"),
+    ] = None,
     registry_file: Annotated[
         list[UploadFile] | None, File(description="등기사항전부증명서 PDF, 스캔본 또는 사진(여러 장 가능, 쪽 순서대로)")
     ] = None,
@@ -61,6 +65,7 @@ def create_analysis(
         area_m2=area_m2,
         dong_nm=dong_nm or None,
         ho_nm=ho_nm or None,
+        other_tenant_deposits=other_tenant_deposits,
         registry_files=[_read_upload(f, "등기부") for f in registry_file or []],
         contract_files=[_read_upload(f, "계약서") for f in contract_files or []],
     )
@@ -75,6 +80,7 @@ def create_analysis(
         "area_m2": area_m2,
         "dong_nm": data.dong_nm,
         "ho_nm": data.ho_nm,
+        "other_tenant_deposits": other_tenant_deposits,
         "registry_uploaded": bool(data.registry_files),
         "registry_pages": len(data.registry_files),
         "contract_pages": len(data.contract_files),

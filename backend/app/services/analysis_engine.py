@@ -21,6 +21,7 @@ class AnalysisInput:
     area_m2: float | None = None  # 없으면 등기부의 전용면적을 씀
     dong_nm: str | None = None
     ho_nm: str | None = None
+    other_tenant_deposits: int | None = None  # 다가구 등에서 다른 세대 보증금 합계(원). 없으면 다가구는 판단보류
     registry_files: list[bytes] = field(default_factory=list)  # PDF 하나 또는 사진 여러 장(쪽 순서대로)
     contract_files: list[bytes] = field(default_factory=list)
 
@@ -110,11 +111,31 @@ class AnalysisEngine:
             price=price,
             registry=registry,
             special_terms=special_terms,
+            other_tenant_deposits=data.other_tenant_deposits,
             analysis_id=analysis_id,
         )
+        if data.other_tenant_deposits is not None:
+            notes.append(_other_tenant_note(result, data.other_tenant_deposits))
         if self.enrich_report is not None:
             result = self.enrich_report(result)
         return AnalysisOutput(result=result, notes=notes)
+
+
+HIDDEN_SENIOR_CLAIM_CHECK_NEEDED = "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"
+
+
+def _other_tenant_note(result: dict, amount: int) -> str:
+    """다른 세대 보증금 입력값을 반영했는지 안내합니다.
+
+    등급 모듈은 다른 세대 확인 신호(다가구 등 집합건물이 아님)가 있고 등기부 선순위 금액을 알 때만 더합니다.
+    아파트·다세대처럼 집합건물이면 다른 세대 보증금은 이 집의 선순위가 아니라서 더하지 않습니다.
+    """
+    codes = {f.get("code") for f in result.get("flags") or []}
+    if HIDDEN_SENIOR_CLAIM_CHECK_NEEDED not in codes:
+        return "다른 세대 보증금 확인이 필요한 건물(다가구 등)이 아니라 입력한 다른 세대 보증금은 반영하지 않았습니다."
+    if (result.get("price_card") or {}).get("senior_amount_used") is None:
+        return "등기부 선순위 금액을 알 수 없어 입력한 다른 세대 보증금을 계산에 넣지 못했습니다."
+    return f"입력한 다른 세대 보증금 {amount:,}원을 선순위에 더해 계산했습니다."
 
 
 def _one_or_list(files: list[bytes]) -> Any:
