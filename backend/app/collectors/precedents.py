@@ -7,10 +7,11 @@
 (길고, 리포트 근거로는 판결요지면 충분). 원문은 url의 국가법령정보센터 페이지에서 봅니다.
 
 고르는 방법
-1. 주제마다 본문 검색(search=2)으로 최대 100건을 받습니다. 결과는 선고일 최신순입니다.
-2. 대법원 판결만 남깁니다 (하급심·국세법령정보시스템 자료 제외).
-3. 상세를 받아 판시사항·판결요지·참조조문에 주택임대차·전세 관련 말이 있는 것만 남기고,
-   상가건물 임대차만 다룬 판례는 뺍니다. 주제마다 최대 MAX_PER_TOPIC건.
+1. 주제마다 대법원(org=400201) 판례를 본문 검색(search=2)으로 최대 100건 받습니다. 결과는 선고일 최신순입니다.
+2. 응답의 법원명도 한 번 더 확인해 대법원 판결만 남깁니다.
+3. 상세를 받아 판시사항·판결요지에 주택임대차·전세 관련 말이 있는 것만 남기고,
+   상가건물 임대차만 다룬 판례는 뺍니다. 참조조문에만 관련 법이 있는 판례(예: 농지 임대차)는
+   AI가 자동으로 인용하지 않도록 넣지 않습니다. 주제마다 최대 MAX_PER_TOPIC건.
 API 응답의 상세 링크에는 OC(신청자 아이디)가 들어 있어서 저장하지 않고, 공개 주소를 따로 만듭니다.
 """
 
@@ -31,8 +32,9 @@ OUTPUT_DIR = Path(__file__).resolve().parents[3] / "data" / "knowledge_base" / "
 OUTPUT_FILE = "supreme_court.jsonl"
 MAX_PER_TOPIC = 8
 MAX_DETAIL_PER_TOPIC = 30  # 주제마다 상세 조회 상한 (API 호출 수 제한)
+SUPREME_COURT_ORG = "400201"  # 판례 목록 API의 법원종류 코드 (대법원)
 
-# 이 말 중 하나가 판시사항·판결요지·참조조문에 있어야 남깁니다
+# 이 말 중 하나가 판시사항·판결요지에 있어야 남깁니다 (참조조문만 일치하면 뺌)
 HOUSING_TERMS = ("주택임대차보호법", "주택임대차", "임차주택", "전세권", "전세보증금", "전세사기")
 COMMERCIAL_ONLY = "상가건물 임대차보호법"
 
@@ -78,13 +80,14 @@ def public_url(case_no: str) -> str:
 
 
 def is_relevant(detail: dict) -> bool:
-    """주택임대차·전세 관련이고 판시사항이나 판결요지가 있는 판례만."""
+    """판시사항이나 판결요지에서 주택임대차·전세 관련성이 확인되는 판례만.
+
+    참조조문은 보지 않습니다. 참조조문에만 주택임대차보호법이 있는 판례(예: 농지 임대차의 대항력)는
+    리포트 근거로 자동 인용되면 오해를 줄 수 있어서입니다.
+    """
     holdings = html_to_text(detail.get("판시사항"))
     summary = html_to_text(detail.get("판결요지"))
-    refs = html_to_text(detail.get("참조조문"))
-    if not (holdings or summary):
-        return False
-    text = " ".join((holdings, summary, refs))
+    text = " ".join((holdings, summary))
     if not any(term in text for term in HOUSING_TERMS):
         return False
     # 상가건물 임대차만 다룬 판례는 뺌 (주택 쪽 말이 함께 있으면 남김)
@@ -120,7 +123,7 @@ async def collect(client: LawApiClient, topics: tuple[Topic, ...], output_dir: P
     records: dict[str, dict] = {}
     per_topic: dict[str, int] = {}
     for topic in topics:
-        result = await client.search(topic.query, target="prec", display=100, search=2)
+        result = await client.search(topic.query, target="prec", display=100, search=2, org=SUPREME_COURT_ORG)
         kept = 0
         for item in supreme_court_items(result)[:MAX_DETAIL_PER_TOPIC]:
             if kept >= MAX_PER_TOPIC:
@@ -151,8 +154,9 @@ async def collect(client: LawApiClient, topics: tuple[Topic, ...], output_dir: P
         "file": OUTPUT_FILE,
         "record_count": len(rows),
         "filters": {
-            "court": "대법원",
+            "court": f"대법원 (org={SUPREME_COURT_ORG})",
             "must_mention_any": list(HOUSING_TERMS),
+            "checked_fields": ["판시사항", "판결요지"],
             "excluded": "상가건물 임대차만 다룬 판례",
             "max_per_topic": MAX_PER_TOPIC,
         },

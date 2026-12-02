@@ -38,8 +38,12 @@ def test_relevance_filter():
     assert is_relevant(HOUSING)
     assert not is_relevant(COMMERCIAL)  # 상가건물 임대차만 다룸
     assert not is_relevant(NO_SUMMARY)  # 판시사항·판결요지 없음
-    mixed = {**COMMERCIAL, "참조조문": "상가건물 임대차보호법 제10조, 주택임대차보호법 제3조"}
+    mixed = {**COMMERCIAL, "판결요지": "상가건물 임대차보호법과 주택임대차보호법의 대항력 요건은 같다."}
     assert is_relevant(mixed)  # 주택 쪽도 함께 다루면 남김
+    # 참조조문에만 주택임대차보호법이 있는 판례(농지 임대차 등)는 자동 인용되지 않게 뺌 (은총님 #61 리뷰)
+    farmland = {**HOUSING, "판시사항": "농지 임대차의 대항력 요건", "판결요지": "농지법상 임차인은 대항력을 갖는다.",
+                "참조조문": "농지법 제24조, 주택임대차보호법 제3조"}
+    assert not is_relevant(farmland)
 
 
 def test_build_record_has_no_full_text():
@@ -80,4 +84,5 @@ def test_collect_filters_dedupes_and_hides_oc(tmp_path, monkeypatch):
     assert rows[0]["topics"] == ["대항력", "보증금 반환"]  # 두 주제에서 찾았으면 하나로 합침
     assert "secret-id" not in content and "secret-id" not in (tmp_path / "manifest.json").read_text(encoding="utf-8")
     assert manifest["record_count"] == 2 and [t["kept"] for t in manifest["topics"]] == [2, 2]
-    assert all(p["search"] == "2" and p["target"] == "prec" for p in seen_search_params)  # 본문 검색
+    # 본문 검색 + 대법원만 요청 (하급심이 많아 대법원 판례가 100건 밖으로 밀리지 않게)
+    assert all(p["search"] == "2" and p["target"] == "prec" and p["org"] == "400201" for p in seen_search_params)
