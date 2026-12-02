@@ -1,6 +1,7 @@
 """document/ 분석 모듈을 순서대로 불러 팀 분석 결과 하나를 만듭니다.
 
 주소 → 등기부 → 시세(등기부의 선순위 금액, 전용면적 사용) → 특약 → 위험 등급
+전용면적은 직접 입력 → 등기부 → 건축물대장 전유부 순으로 씁니다.
 각 모듈은 실패해도 예외 대신 실패 상태를 돌려주므로, 여기서는 순서와 값 전달만 맡습니다.
 """
 
@@ -18,7 +19,7 @@ class AnalysisInput:
     address: str
     property_type: str  # 아파트 / 오피스텔 / 연립다세대
     deposit: int  # 원
-    area_m2: float | None = None  # 없으면 등기부의 전용면적을 씀
+    area_m2: float | None = None  # 없으면 등기부, 그다음 건축물대장 전유부의 전용면적을 씀
     dong_nm: str | None = None
     ho_nm: str | None = None
     other_tenant_deposits: int | None = None  # 다가구 등에서 다른 세대 보증금 합계(원). 없으면 다가구는 판단보류
@@ -42,6 +43,7 @@ class AnalysisEngine:
     normalize_type: Callable[[str], str]
     analyze_contract: Callable[..., dict]
     enrich_report: Callable[[dict], dict] | None = None
+    find_unit_area: Callable[..., dict] | None = None  # 건축물대장 전유부에서 전용면적 찾기
 
     @classmethod
     def from_document_modules(cls) -> "AnalysisEngine":
@@ -49,7 +51,7 @@ class AnalysisEngine:
             sys.path.insert(0, str(REPO_ROOT))
         from ai.report_cards import enrich_analysis_result
         from document.address import resolve_address, to_price_args
-        from document.price import analyze_price
+        from document.price import analyze_price, find_unit_area
         from document.price.rtms_client import normalize_type
         from document.registry import analyze_registry
         from document.risk import build_analysis_result
@@ -65,6 +67,7 @@ class AnalysisEngine:
             normalize_type=normalize_type,
             analyze_contract=analyze_contract,
             enrich_report=enrich_analysis_result,
+            find_unit_area=find_unit_area,
         )
 
     def check_property_type(self, property_type: str) -> None:
@@ -90,6 +93,8 @@ class AnalysisEngine:
 
         price: dict | None = None
         if address.get("status") == "ok":
+            if not area and self.find_unit_area is not None:
+                area = self._area_from_building_register(address["address"], notes)
             if area:
                 senior = registry.get("senior_amount_used") if registry else None
                 price = self.analyze_price(
@@ -119,6 +124,15 @@ class AnalysisEngine:
         if self.enrich_report is not None:
             result = self.enrich_report(result)
         return AnalysisOutput(result=result, notes=notes)
+
+    def _area_from_building_register(self, addr: dict, notes: list[str]) -> float | None:
+        """건축물대장 전유부에서 호실 전용면적을 찾는다. 확실한 값 하나가 없으면 None (면적 입력 요청)."""
+        found = self.find_unit_area(
+            addr["bjdong_cd"], addr["jibun"], dong_nm=addr.get("dong_nm"), ho_nm=addr.get("ho_nm"),
+        )
+        if found.get("note"):
+            notes.append(found["note"])
+        return found.get("area_m2")
 
 
 HIDDEN_SENIOR_CLAIM_CHECK_NEEDED = "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"

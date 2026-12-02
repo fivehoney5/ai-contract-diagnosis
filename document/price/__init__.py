@@ -8,7 +8,7 @@ from .rtms_client import (
     fetch_trades,
     parse_amount,
 )
-from .building_register import BuildingInfo, fetch_building_info
+from .building_register import BuildingInfo, fetch_building_info, find_unit_area
 from .estimator import (
     PriceEstimate,
     assess_jeonse,
@@ -24,6 +24,7 @@ __all__ = [
     "RTMSParseError",
     "BuildingInfo",
     "fetch_building_info",
+    "find_unit_area",
     "RTMSApiError",
     "Trade",
     "fetch_recent_trades",

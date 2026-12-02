@@ -4,6 +4,7 @@
 """
 
 import os
+import re
 import sys
 import unittest
 from datetime import date
@@ -18,6 +19,7 @@ from document.price.building_register import (  # noqa: E402
     BuildingInfo,
     BuildingRegisterError,
     fetch_building_info,
+    find_unit_area,
     is_residential_purpose,
     parse_jibun,
     split_bjdong_code,
@@ -291,6 +293,102 @@ class EstimateWithRegisterTests(unittest.TestCase):
         e = self.est("123-4", broken, bjdong_cd="1150010300")
         self.assertEqual(e.reason_code, BUILD_YEAR_UNKNOWN)
         self.assertTrue(any("건축물대장 조회 실패" in n for n in e.notes))
+
+
+def area_unit(ho, area, dong="", gb="전유"):
+    return (
+        f"<item><dongNm>{dong}</dongNm><hoNm>{ho}</hoNm><exposPubuseGbCdNm>{gb}</exposPubuseGbCdNm>"
+        f"<mainPurpsCd>02000</mainPurpsCd><mainPurpsCdNm>공동주택</mainPurpsCdNm><area>{area}</area></item>"
+    )
+
+
+class AreaSession(FakeSession):
+    """실제 API처럼 hoNm이 정확히 같은 행만 돌려주고, numOfRows·pageNo로 나눠 준다."""
+
+    def __init__(self, rows):
+        super().__init__({})
+        self.rows = rows  # (호 이름, item XML)
+
+    def get(self, url, params=None, timeout=None):
+        self.calls.append((url.rsplit("/", 1)[1], params))
+        hit = [x for ho, x in self.rows if ho == params["hoNm"]]
+        n, page = int(params["numOfRows"]), int(params["pageNo"])
+        return FakeResp(resp(hit[(page - 1) * n: page * n]))
+
+
+def area_rows(*items):
+    return [(re.search(r"<hoNm>(.*?)</hoNm>", x).group(1), x) for x in items]
+
+
+class UnitAreaTests(unittest.TestCase):
+    def find(self, rows, **kw):
+        s = AreaSession(area_rows(*rows))
+        kw.setdefault("ho_nm", "301")
+        return find_unit_area("1150010300", "355-14", service_key="k", session=s, **kw), s
+
+    def test_single_unit_area(self):
+        r, s = self.find([area_unit("301", "29.8"), area_unit("301", "5.1", gb="공용")])
+        self.assertEqual(r["area_m2"], 29.8)
+        self.assertIn("건축물대장 값(29.8㎡)", r["note"])
+        self.assertEqual([c[1]["hoNm"] for c in s.calls], ["301호", "301"])  # '301호'로 없으면 '301'로 다시 찾음
+
+    def test_ho_name_with_ho_suffix(self):
+        r, s = self.find([area_unit("1003호", "58.01", dong="626동")], dong_nm="626", ho_nm="1003")
+        self.assertEqual(r["area_m2"], 58.01)
+        self.assertEqual(len(s.calls), 1)
+
+    def test_pages_are_collected(self):
+        rows = [area_unit("1003호", "5.13", dong=f"{600 + i}동", gb="공용") for i in range(150)]
+        rows.append(area_unit("1003호", "58.01", dong="799동"))
+        r, s = self.find(rows, dong_nm="799동", ho_nm="1003")
+        self.assertEqual(r["area_m2"], 58.01)
+        self.assertEqual([c[1]["pageNo"] for c in s.calls], [1, 2])
+
+    def test_dong_and_ho_spelling_is_normalized(self):
+        rows = [area_unit("1001", "59.94", dong="101"), area_unit("1001", "84.97", dong="102")]
+        r, _ = self.find(rows, dong_nm="101동", ho_nm="1001호")
+        self.assertEqual(r["area_m2"], 59.94)
+
+    def test_no_ho_asks_for_input(self):
+        r, s = self.find([], ho_nm=None)
+        self.assertIsNone(r["area_m2"])
+        self.assertEqual(s.calls, [])  # 호수가 없으면 API를 부르지 않음
+
+    def test_unit_not_in_register(self):
+        r, _ = self.find([])  # 다가구 같은 일반건축물은 전유부가 없음
+        self.assertIsNone(r["area_m2"])
+        self.assertIn("찾지 못해", r["note"])
+
+    def test_same_ho_in_dongs_with_different_area_is_not_guessed(self):
+        r, _ = self.find([area_unit("301", "59.94", dong="101동"), area_unit("301", "84.97", dong="102동")])
+        self.assertIsNone(r["area_m2"])
+        self.assertIn("101동, 102동", r["note"])
+
+    def test_same_ho_in_dongs_with_same_area_is_used(self):
+        r, _ = self.find([area_unit("301", "59.94", dong="101동"), area_unit("301", "59.94", dong="102동")])
+        self.assertEqual(r["area_m2"], 59.94)
+        self.assertIn("면적이 모두 같습니다", r["note"])
+
+    def test_several_exclusive_rows_in_one_unit_is_not_summed(self):
+        r, _ = self.find([area_unit("301", "40.0"), area_unit("301", "12.5")])  # 복층 등
+        self.assertIsNone(r["area_m2"])
+
+    def test_blank_area_is_not_used(self):
+        r, _ = self.find([area_unit("301", "")])
+        self.assertIsNone(r["area_m2"])
+
+    def test_api_error_asks_for_input(self):
+        r, _ = self.find_error()
+        self.assertIsNone(r["area_m2"])
+        self.assertIn("조회하지 못해", r["note"])
+
+    def find_error(self):
+        s = FakeSession({"getBrExposPubuseAreaInfo": resp([], code="30")})  # 인증키 오류 같은 실패 응답
+        return find_unit_area("1150010300", "355-14", ho_nm="301", service_key="k", session=s), s
+
+    def test_bad_jibun(self):
+        r = find_unit_area("1150010300", "강서로 139", ho_nm="301", service_key="k", session=FakeSession({}))
+        self.assertIsNone(r["area_m2"])
 
 
 if __name__ == "__main__":
