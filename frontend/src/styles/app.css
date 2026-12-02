@@ -1105,6 +1105,24 @@ a {
 .figures .is-key dd {
   color: var(--seal);
 }
+/* 비율 아래 판정 기준·참고 출처: 값 줄 아래에 한 줄씩 */
+.figures div:has(.figures__basis) {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.figures .figures__basis,
+.figures .is-key .figures__basis {
+  flex-basis: 100%;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--ink-2);
+  white-space: normal;
+  font-variant-numeric: normal;
+}
+.figures .figures__basis--ref,
+.figures .is-key .figures__basis--ref {
+  color: var(--ink-3);
+}
 
 .todo,
 .schedule {

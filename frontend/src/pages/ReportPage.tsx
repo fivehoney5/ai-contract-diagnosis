@@ -16,6 +16,11 @@ const SUMMARY: Record<Grade, string> = {
   판단보류: '판단에 필요한 정보가 모자라 등급을 정하지 못했어요. 아래 빠진 부분을 채워 다시 분석해 주세요.',
 }
 
+// 전세가율·선순위 부담률 판정 구간 (12/2 논의: 70%·80% 유지, document/risk/config.py와 같은 값).
+// 서비스가 정한 판정이고, HUG 자료는 선순위 부담률의 참고 출처로만 따로 보여 준다.
+const RATIO_JUDGEMENT = '서비스 판정: 70% 이상~80% 이하 주의, 80% 초과 위험'
+const SENIOR_REFERENCE = '참고: HUG 반환보증 보증료 구간(70%·80%) 및 등기부 확인 안내'
+
 export function ReportPage() {
   const { id = '' } = useParams()
   const location = useLocation()
@@ -199,10 +204,14 @@ function Report({ record }: { record: AnalysisRecord }) {
                   <div>
                     <dt>전세가율 (보증금 ÷ 시세)</dt>
                     <dd>{card.jeonse_ratio !== null ? formatPercent(card.jeonse_ratio) : '계산 못 함'}</dd>
+                    <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                   </div>
                   <div className="is-key">
-                    <dt>(선순위 + 보증금) ÷ 시세</dt>
+                    <dt>선순위 부담률 ((선순위 + 보증금) ÷ 시세)</dt>
                     <dd>{card.senior_burden_ratio !== null ? formatPercent(card.senior_burden_ratio) : '계산 못 함'}</dd>
+                    <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
+                    {/* HUG 자료는 선순위 부담률에만 붙는 참고 출처다. 서비스 등급이 HUG 공식 판정으로 읽히지 않게 따로 적는다 */}
+                    <dd className="figures__basis figures__basis--ref">{SENIOR_REFERENCE}</dd>
                   </div>
                 </dl>
                 {card.confidence_label && <p className="tag tag--caution side-tag">{card.confidence_label}</p>}
@@ -211,9 +220,6 @@ function Report({ record }: { record: AnalysisRecord }) {
                   {card.sample_count ? `, 거래 ${card.sample_count}건` : ''}
                   {card.confidence ? `, 신뢰도 ${card.confidence}` : ''}
                   {card.trade_period ? ` (${formatDate(card.trade_period.from)}–${formatDate(card.trade_period.to)})` : ''}
-                </p>
-                <p className="side-note">
-                  70% 이상 주의(팀 기준), 80% 초과 위험(HUG 등기부 확인 안내 기준)
                 </p>
               </>
             ) : (
