@@ -1,6 +1,6 @@
 # 서비스 서버
 
-인증, 업로드·분석 요청 API, 결과 저장과 분석 이력, 알림 일정 및 등기부 버전 비교를 담당합니다. 법령·판례 수집 연동도 이 역할에 포함됩니다.
+인증, 업로드·분석 요청 API, 결과 저장과 분석 이력, 알림 일정 및 등기부 버전 비교(재확인)를 담당합니다. 법령·판례 수집 연동도 이 역할에 포함됩니다.
 
 ## 구조
 
@@ -47,8 +47,9 @@ uvicorn app.main:app --reload
 | API | 하는 일 |
 | --- | --- |
 | `POST /api/analyses` | 분석 실행 후 결과 저장 (multipart/form-data) |
-| `GET /api/analyses/{analysis_id}` | 저장된 결과 조회 |
-| `GET /api/analyses` | 최근 분석 목록 (id, 시각, 등급, 주소) |
+| `POST /api/analyses/{analysis_id}/recheck` | 새로 뗀 등기부로 다시 분석하고 처음 결과와 비교 (아래 [등기부 재확인](#등기부-재확인)) |
+| `GET /api/analyses/{analysis_id}` | 저장된 결과 조회. 재확인 결과면 `recheck_of`, `comparison`도 있음 |
+| `GET /api/analyses` | 최근 분석 목록 (id, 시각, 등급, 주소, `recheck_of`) |
 
 `POST /api/analyses` 입력:
 
@@ -72,9 +73,36 @@ uvicorn app.main:app --reload
 - `report_cards`: 위험 신호마다 설명·할 일·공개 근거 ([ai/report_cards.py](../ai/README.md)). 저장 전에 붙여서 조회해도 같습니다.
 - `clause_review`: 계약서 특약의 담보권 제한 문구 검토 ([ai/clause_review.py](../ai/README.md)). 계약서를 올렸을 때만 있습니다. 등급에는 반영하지 않습니다.
 
-- 원본 파일은 저장하지 않고, 입력 요약과 결과만 `backend/var/analyses.db`(SQLite)에 저장합니다. DB가 정해지면 `analysis_store.py`만 바꿉니다.
+- 원본 파일은 저장하지 않고, 입력 요약과 결과만 `backend/var/analyses.db`(SQLite)에 저장합니다. 재확인 분석은 같은 표에 처음 분석 id(`recheck_of`)와 비교 결과를 함께 저장합니다. DB가 정해지면 `analysis_store.py`만 바꿉니다.
 - 주소는 `JUSO_API_KEY`, 시세는 국토교통부 실거래가·건축물대장 API를 활용신청한 `PUBLIC_DATA_API_KEY`가 있어야 합니다. 없으면 해당 부분이 `API_UNAVAILABLE`로 실패하고 등급은 `판단보류`가 됩니다.
 - 실거래가·건축물대장 응답은 `document/api_cache`가 SQLite에 저장해 두고 다시 씁니다. API가 실패하면 만료된 저장본을 쓰고 결과의 `data_source`·`data_saved_at`에 표시합니다. `.env`의 `PUBLIC_API_CACHE=off`로 끄고, `PUBLIC_API_CACHE_PATH`로 위치를 바꿉니다(기본 `data/local/public_api_cache.sqlite`). 자세한 내용은 [document/api_cache](../document/api_cache/README.md)를 참고하세요.
+
+### 등기부 재확인
+
+잔금 직전 등에 등기부를 새로 떼어 처음 분석과 비교합니다. 계약 뒤에 근저당·가압류가 새로 생기거나 선순위가 늘었는지 알려 줍니다. 등기부 원본이나 권리 목록은 따로 저장하지 않고, 이미 저장된 두 분석 결과(등급, 선순위 요약, 위험 신호, 소유권이전 건수·날짜)만 비교합니다.
+
+`POST /api/analyses/{analysis_id}/recheck` (multipart/form-data)
+
+| 필드 | 필수 | 설명 |
+| --- | --- | --- |
+| `registry_file` | O | 새로 발급한 등기부 PDF, 스캔본 또는 사진. 여러 장 가능 |
+| `contract_files` |  | 계약서도 다시 보려면 함께 올림. 없으면 특약은 다시 분석하지 않고 `notes`에 안내 |
+
+- 주소, 주택 유형, 보증금, 면적, 다른 세대 보증금은 처음 분석의 입력값을 그대로 씁니다.
+- 결과는 새 분석으로 저장되고(`recheck_of` = 처음 분석 id), 처음 분석은 바뀌지 않습니다.
+- 응답에는 평소 응답에 더해 `recheck_of`와 `comparison`이 붙습니다.
+
+| `comparison` 칸 | 설명 |
+| --- | --- |
+| `status` | `compared`, `no_baseline`(처음 분석에 읽은 등기부가 없음), `failed`(새 등기부를 못 읽음), `address_mismatch`(새 등기부 주소가 입력 주소와 달라 다른 집일 수 있음. 비교하지 않음) |
+| `changed` | 등급·선순위 합계·종류별 건수·위험 신호·소유자 중 바뀐 것이 있는지 |
+| `alert` | 선순위 합계나 건수가 늘었거나, 위험·주의 신호가 새로 생기거나 건수가 늘었거나, 소유자가 바뀌었거나, 등급이 나빠졌는지 |
+| `grade`, `senior_amount_total`, `senior_burden_ratio` | 처음과 지금 값 (`before`, `after`) |
+| `senior_counts_changed` | 바뀐 종류별 건수. 예: `{"mortgage": {"before": 1, "after": 2}}` |
+| `flags_added`, `flags_removed` | 새로 생긴 신호, 사라진 신호 (`code`, `level`, `title`) |
+| `flags_increased` | 양쪽에 있지만 건수(`value`)가 늘어난 등기부 신호. 예: 가압류 1건 → 2건 (`before`, `after`) |
+| `ownership` | `ownership_transfer_count`(소유권이전 건수), `last_ownership_date`(마지막 소유권 접수일)의 `before`·`after`와 `changed`. 이름은 쓰지 않음. 이 기능 전에 한 분석은 칸이 없어 비교하지 않음 |
+| `summary` | 화면에 그대로 보여 줄 문장 목록 |
 
 ## 외부 API 키 등록
 

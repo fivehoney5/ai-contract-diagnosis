@@ -62,7 +62,9 @@
       "lease_right": 0
     },
     "senior_amount_missing_count": 0,
-    "summary_label": "근저당 1건"
+    "summary_label": "근저당 1건",
+    "ownership_transfer_count": 0,
+    "last_ownership_date": null
   },
   "flags": [
     {

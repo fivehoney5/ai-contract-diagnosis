@@ -262,12 +262,18 @@ def registry_summary(registry: dict | None) -> dict | None:
     kinds = (("mortgage", "근저당"), ("hypothec", "저당권"), ("jeonse_right", "전세권"), ("lease_right", "임차권"))
     senior_counts = {k: int(counts.get(k) or 0) for k, _ in kinds}
     label = " · ".join(f"{name} {senior_counts[k]}건" for k, name in kinds if senior_counts[k])
+    # 소유자 변경 확인용 (등기부 재확인 비교). 소유자 이름은 넣지 않고 건수와 날짜만 둔다
+    history = card.get("ownership_history") or []
+    owner_dates = [h["receipt_date"] for h in history
+                   if h.get("kind_label") in ("소유권보존", "소유권이전") and h.get("receipt_date")]
     return {
         "senior_amount_total": card.get("senior_amount_total"),
         "senior_amount_complete": card.get("senior_amount_complete"),
         "senior_counts": senior_counts,
         "senior_amount_missing_count": card.get("senior_amount_missing_count") or 0,
         "summary_label": label or "선순위 등기 없음",
+        "ownership_transfer_count": sum(1 for h in history if h.get("kind_label") == "소유권이전"),
+        "last_ownership_date": max(owner_dates, default=None),
     }
 
 
