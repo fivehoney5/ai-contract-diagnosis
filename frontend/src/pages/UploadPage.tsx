@@ -36,6 +36,7 @@ export function UploadPage() {
   const [area, setArea] = useState('')
   const [dong, setDong] = useState('')
   const [ho, setHo] = useState('')
+  const [otherMan, setOtherMan] = useState('')
   const [sending, setSending] = useState(false)
   const [finished, setFinished] = useState(false)
   const [error, setError] = useState('')
@@ -45,6 +46,9 @@ export function UploadPage() {
 
   const depositWon = Number(depositMan) * 10_000
   const depositValid = depositMan.trim() !== '' && Number.isFinite(depositWon) && depositWon > 0
+  // 다른 세대의 선순위 보증금 합계: 비우면 모름(확인이 필요한 집이면 판단보류), 0이면 없음
+  const otherWon = otherMan.trim() === '' ? undefined : Number(otherMan) * 10_000
+  const otherValid = otherWon === undefined || (Number.isFinite(otherWon) && otherWon >= 0)
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -52,6 +56,7 @@ export function UploadPage() {
     if (!depositValid) return setError('보증금을 만 원 단위 숫자로 입력해 주세요. 예: 2억 원이면 20000')
     const areaNum = area.trim() === '' ? undefined : Number(area)
     if (areaNum !== undefined && !(areaNum > 0)) return setError('전용면적은 0보다 큰 숫자로 입력해 주세요.')
+    if (!otherValid) return setError('다른 세대의 선순위 보증금 합계는 만 원 단위 숫자로 입력해 주세요. 확인 결과 없으면 0, 모르면 비워 두세요.')
     const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
     if (fileError) return setError(fileError)
 
@@ -69,6 +74,7 @@ export function UploadPage() {
           area_m2: areaNum,
           dong_nm: dong.trim() || undefined,
           ho_nm: ho.trim() || undefined,
+          other_tenant_deposits: otherWon === undefined ? undefined : Math.round(otherWon),
           registry_files: registry,
           contract_files: contract,
         },
@@ -213,6 +219,26 @@ export function UploadPage() {
             </div>
             <p className="field__help">주소에 동·호를 쓰지 않았을 때만 채워 주세요.</p>
           </div>
+        </div>
+
+        <div className="field">
+          <label htmlFor="other-deposits">
+            다른 세대의 선순위 보증금 합계(선택)
+          </label>
+          <input
+            id="other-deposits"
+            type="number"
+            inputMode="numeric"
+            min={0}
+            placeholder="예: 15000"
+            value={otherMan}
+            onChange={(e) => setOtherMan(e.target.value)}
+          />
+          <p className="field__help">
+            {otherWon !== undefined && otherValid && otherWon > 0 ? `${formatKRW(Math.round(otherWon))}. ` : '만 원 단위. '}
+            확인 결과 없으면 0, 모르면 비워 두세요. 다가구처럼 다른 세대의 선순위 보증금을 확인해야 하는 집에서만 계산에
+            반영해요.
+          </p>
         </div>
 
         {error && (
