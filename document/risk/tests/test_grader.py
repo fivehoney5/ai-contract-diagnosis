@@ -160,10 +160,22 @@ class BandTest(unittest.TestCase):
         self.assertIn("60% 이상 주의 / 70% 초과 위험", f["source"])
         self.assertNotIn("HUG", f["source"])
 
-    def test_default_senior_source_splits_hug_and_team(self):
+    def test_default_senior_source_is_hug_fee_bands(self):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75})[0]
-        self.assertIn("80%는 HUG 등기부 확인 안내 기준, 70%는 팀 기준", f["source"])
+        self.assertTrue(f["source"].endswith("(70%·80%는 HUG 반환보증 보증료 구간 경계)"))
+        self.assertNotIn("위험 경고", f["source"])  # 화면 카드용으로 짧게 (단서는 문서에만)
+        self.assertNotIn("팀 기준", f["source"])
         self.assertNotIn("초안", f["source"])
+
+    def test_only_danger_boundary_changed_falls_back_to_team(self):
+        f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75}, RiskConfig(senior_caution=0.65))[0]
+        self.assertIn("(팀 기준)", f["source"])
+        self.assertNotIn("HUG", f["source"])
+
+    def test_inflation_notice_does_not_change_grade(self):
+        inflation = {"code": "PRICE_INFLATION_SUSPECTED", "level": "확인필요", "value": 0.46, "threshold": 0.3, "source": "s"}
+        items = [{"part": "price", "status": "ok"}, {"part": "registry", "status": "ok"}]
+        self.assertEqual(decide_grade([inflation], items, price_card={"senior_burden_ratio": 0.4}), "안전")
 
 
 class GradeTest(unittest.TestCase):
@@ -552,6 +564,51 @@ class TeamDecisionTest(unittest.TestCase):
         self.assertEqual(s["senior_amount_missing_count"], 1)
         self.assertEqual(s["senior_counts"], {"mortgage": 2, "hypothec": 0, "jeonse_right": 1, "lease_right": 0})
         self.assertIsNone(full(registry=registry_part(failed=True))["registry_summary"])
+
+
+
+class NeighborhoodFacilityTest(unittest.TestCase):
+    """근린생활시설 안내 (팀 합의 2026-12-02)."""
+
+    NR = "NON_RESIDENTIAL"
+    UP = "UNIT_PURPOSE_CHECK_NEEDED"
+
+    def test_non_residential_is_at_least_caution(self):
+        r = full(price=price_part(flags=[VIOLATION, flag(self.NR, "주의")]), registry=registry_part(senior=0))
+        self.assertEqual(r["grade"], "주의")
+
+    def test_non_residential_is_not_hold_when_data_missing(self):
+        # 시세를 못 구해도(판단보류 조건) 근생으로 확인되면 주의 (판단보류는 데이터 부족 뜻)
+        r = full(price=None, registry=registry_part(senior=0, flags=[flag(self.NR, "주의")]))
+        self.assertEqual(r["data_status"]["items"][0]["status"], "not_provided")
+        self.assertEqual(r["grade"], "주의")
+
+    def test_danger_stays_danger(self):
+        r = full(registry=registry_part(senior=0, flags=[flag(self.NR, "주의"), flag("OWNERSHIP_RESTRICTED", "위험")]))
+        self.assertEqual(r["grade"], "위험")
+
+    def test_address_mismatch_still_holds(self):
+        flags = [flag(self.NR, "주의"), flag("REGISTRY_ADDRESS_MISMATCH", "확인필요")]
+        items = [{"part": "price", "status": "ok"}, {"part": "registry", "status": "ok"}]
+        self.assertEqual(decide_grade(flags, items, price_card={"senior_burden_ratio": 0.4}), "판단보류")
+
+    def test_unit_check_does_not_change_grade(self):
+        r = full(registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        self.assertEqual(r["grade"], "안전")
+        self.assertIn(self.UP, [f["code"] for f in r["flags"]])
+
+    def test_unit_check_dropped_when_confirmed(self):
+        r = full(price=price_part(flags=[VIOLATION, flag(self.NR, "주의")]),
+                 registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        codes = [f["code"] for f in r["flags"]]
+        self.assertIn(self.NR, codes)
+        self.assertNotIn(self.UP, codes)
+
+    def test_unit_check_dropped_when_register_says_unit_residential(self):
+        price = price_part()
+        price["detail"] = {"building_info": {"unit_is_residential": True}}
+        r = full(price=price, registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        self.assertNotIn(self.UP, [f["code"] for f in r["flags"]])
 
 
 if __name__ == "__main__":

@@ -38,6 +38,38 @@ OCR_MIN_SCORE = 0.85
 
 SRC = "등기사항전부증명서 PDF"
 
+# 근린생활시설 안내 (팀 합의 2026-12-02). 근거: 서울주거포털 HUG 전세보증금반환보증 안내
+# https://housing.seoul.go.kr/site/main/content/sh01_060400 "근린생활시설 등은 보증대상 주택이 아닙니다"
+HUG_EXCLUDED_NOTICE = "HUG 전세보증금반환보증 대상에서 제외되는 용도예요 (근린생활시설 등 주거용이 아님)."
+HUG_EXCLUDED_BASIS = "HUG 전세보증금반환보증 안내 \"근린생활시설 등은 보증대상 주택이 아닙니다\" (서울주거포털)"
+
+
+def building_use_flags(title: dict, *, is_collective: bool, building_basis: str) -> list[dict]:
+    """표제부 건물내역의 용도로 근린생활시설 안내 신호를 만든다.
+
+    - 전유부분 건물내역에 근린생활시설이 있거나, 일반건물인데 건물내역에 주택 용도 없이 근린생활시설만 있으면
+      임차할 부분이 근린생활시설로 확인된 것으로 보고 NON_RESIDENTIAL(주의)
+    - 건물내역에 근린생활시설이 섞여 있는데 임차할 호실 용도를 모르면 UNIT_PURPOSE_CHECK_NEEDED(확인필요, 등급 영향 없음)
+    """
+    use = title.get("building_use") or {}
+    if not use.get("neighborhood_facility") and not use.get("unit_neighborhood_facility"):
+        return []
+    if use.get("unit_neighborhood_facility"):
+        what = "전유부분 건물내역에 근린생활시설"
+    elif not is_collective and building_basis == "registry" and not use.get("residential"):
+        what = "일반건물이고 건물내역에 주택 용도 없이 근린생활시설만 있음"
+    else:
+        what = None
+    if what is not None:
+        return [_flag("NON_RESIDENTIAL", LEVEL_CAUTION, None, None,
+                      f"{HUG_EXCLUDED_NOTICE} {SRC} 표제부 ({what}), {HUG_EXCLUDED_BASIS}")]
+    if use.get("unit_residential"):
+        return []  # 전유부분이 주거용으로 적혀 있음
+    where = "집합건물 전유부" if is_collective else "건축물대장"
+    return [_flag("UNIT_PURPOSE_CHECK_NEEDED", LEVEL_CHECK, None, None,
+                  f"호실 용도 확인 필요. {SRC} 표제부 (건물내역에 근린생활시설이 있어 계약할 호실이 주거용인지 확인하지 못함. "
+                  f"{where}에서 계약할 호실의 용도 확인). 근린생활시설이면 HUG 전세보증금반환보증 대상이 아님")]
+
 # 집합건물 등기부가 나오는 주택 유형 (서비스 입력 유형: 아파트 / 오피스텔 / 연립다세대)
 COLLECTIVE_PROPERTY_TYPES = ("아파트", "오피스텔", "연립", "다세대")
 GENERAL_PROPERTY_TYPES = ("다가구", "단독")
@@ -100,6 +132,7 @@ def registry_flags(summary: dict, title: dict, *, is_collective: bool, issued: d
             why = "대지권 표시·토지 별도등기 등 표제부 내용을 확인하지 못함. 표제부가 나온 쪽도 올려 확인), HUG 등기부 확인 안내"
         flags.append(_flag("TITLE_SECTION_CHECK_NEEDED", LEVEL_CHECK, None, None,
                            f"스캔본·사진 등기부 (표제부가 없어 입력한 주택 유형으로 집합건물로 보고 계산함. {why}"))
+    flags += building_use_flags(title, is_collective=is_collective, building_basis=building_basis)
     unconfirmed = [e for e in entries if e.status == "active" and "strike_unconfirmed" in e.cancel_basis]
     if unconfirmed:
         flags.append(_flag("STRIKE_WITHOUT_CANCEL_ENTRY", LEVEL_CHECK, len(unconfirmed), 1,

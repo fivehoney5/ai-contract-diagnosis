@@ -46,7 +46,7 @@ export function UploadPage() {
 
   const depositWon = Number(depositMan) * 10_000
   const depositValid = depositMan.trim() !== '' && Number.isFinite(depositWon) && depositWon > 0
-  // 다른 세대 보증금 합계: 비우면 모름(다가구면 판단보류), 0이면 없음
+  // 다른 세대의 선순위 보증금 합계: 비우면 모름(확인이 필요한 집이면 판단보류), 0이면 없음
   const otherWon = otherMan.trim() === '' ? undefined : Number(otherMan) * 10_000
   const otherValid = otherWon === undefined || (Number.isFinite(otherWon) && otherWon >= 0)
 
@@ -160,6 +160,7 @@ export function UploadPage() {
                 </option>
               ))}
             </select>
+            <p className="field__help">등기부 사진에 표제부가 없으면 이 유형으로 집합건물인지 판단해요.</p>
           </div>
 
           <div className="field">

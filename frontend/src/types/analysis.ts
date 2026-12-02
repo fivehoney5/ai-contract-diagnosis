@@ -12,7 +12,10 @@ export interface DataStatusItem {
   part: PartName
   status: PartStatus
   reason_code: string | null
+  /** 화면에 그대로 보여 줄 실패 이유 문장 */
   reason: string | null
+  /** price 실거래가 조회 실패 때만. 원문 오류(로그·디버그용)라 화면에 쓰지 않는다 */
+  reason_detail?: string | null
   /** price 항목만 */
   data_source?: 'api' | 'cache' | 'stale_cache' | null
   data_saved_at?: string | null

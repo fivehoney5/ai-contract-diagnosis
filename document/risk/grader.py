@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from .address_match import compare as compare_address
 from .config import (
     DEFAULT_CONFIG,
+    GRADE_CAUTION,
     GRADE_DANGER,
     GRADE_HOLD,
     GRADE_SAFE,
@@ -25,9 +26,11 @@ from .config import (
     LEVEL_CHECK,
     LEVEL_DANGER,
     LEVEL_RANK,
+    NON_RESIDENTIAL,
     REGISTRY_ADDRESS_MISMATCH,
     SENIOR_BURDEN_HIGH,
     SPECIAL_TERMS_CHECK_NEEDED,
+    UNIT_PURPOSE_CHECK_NEEDED,
     RiskConfig,
     jeonse_source,
     senior_source,
@@ -153,6 +156,7 @@ def decide_grade(flags: list[dict], items: list[dict], cfg: RiskConfig = DEFAULT
 
     0. 입력 주소와 등기부 주소가 다르면(REGISTRY_ADDRESS_MISMATCH) 판단보류. 다른 집 등기부일 수 있어 위험보다 먼저 본다.
     1. 위험 신호가 하나라도 있으면 위험 (데이터 일부가 빠져도 이미 위험이 확인됨).
+    1-1. 근린생활시설 등 비주거 호실로 확인된 신호(cfg.confirmed_caution_codes)가 있으면 주의. 데이터가 빠져도 판단보류로 두지 않음.
     2. 판단보류 대상 부분(cfg.hold_parts)이 ok가 아니면 판단보류.
     3. 선순위 부담률을 계산하지 못했으면 판단보류 (price_card를 넘긴 경우).
     3-1. 다가구 등(HIDDEN_SENIOR_CLAIM_CHECK_NEEDED)인데 다른 세대 보증금(price_card.other_tenant_deposits)을 모르면 판단보류.
@@ -164,6 +168,8 @@ def decide_grade(flags: list[dict], items: list[dict], cfg: RiskConfig = DEFAULT
     levels = [f["level"] for f in flags if f["level"] != LEVEL_CHECK]
     if LEVEL_DANGER in levels:
         return GRADE_DANGER
+    if any(f["code"] in cfg.confirmed_caution_codes for f in flags):
+        return GRADE_CAUTION
     hold = set(cfg.hold_parts)
     if cfg.special_terms_failure_holds_grade:
         hold.add("special_terms")
@@ -318,6 +324,16 @@ def address_flags(address: dict | None, registry: dict | None) -> list[dict]:
                   f"주소 모듈 결과와 등기사항전부증명서 표제부의 {what}가 다름 (다른 집 등기부일 수 있어 등급 판단보류)")]
 
 
+def dedupe_unit_purpose(flags: list[dict], price: dict | None) -> list[dict]:
+    """호실 용도 신호 정리. 근린생활시설로 확인(NON_RESIDENTIAL)됐거나, 건축물대장 전유부에서 호실이 주거용으로 확인됐으면
+    등기부 건물내역에서 나온 "호실 용도 확인 필요"는 뺀다."""
+    codes = {f["code"] for f in flags}
+    building = ((price or {}).get("detail") or {}).get("building_info") or {}
+    if NON_RESIDENTIAL in codes or building.get("unit_is_residential") is True:
+        return [f for f in flags if f["code"] != UNIT_PURPOSE_CHECK_NEEDED]
+    return flags
+
+
 def build_analysis_result(
     *,
     price: dict | None = None,
@@ -347,6 +363,7 @@ def build_analysis_result(
         address_flags(address, registry),
         special_terms_flags(st_block),
     )
+    flags = dedupe_unit_purpose(flags, price)
     flags = cap_low_confidence(flags, card.get("confidence"), config, exact_ratios(card))
     flags = sorted(flags, key=lambda f: -_rank(f["level"]))
 

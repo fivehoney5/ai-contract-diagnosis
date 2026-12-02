@@ -249,6 +249,14 @@ class TitleTest(unittest.TestCase):
         t = parse_title(rows, "[건물] 서울특별시 가상구 가상동 1")
         self.assertEqual(t["structure"], "철근콘크리트조")
         self.assertIsNone(t["exclusive_area_m2"])
+        self.assertEqual(t["building_use"]["neighborhood_facility"], False)
+        self.assertEqual(t["building_use"]["residential"], True)
+
+    def test_building_use_neighborhood_facility(self):
+        rows = [T("building", {"rank": "1", "location": "가상시 가상동 1",
+                               "detail": "철근콘크리트구조\n5층\n근린생활시설\n1층 100.00㎡\n1층 소매점\n2층 사무소"})]
+        use = parse_title(rows, "[건물] 가상시 가상동 1")["building_use"]
+        self.assertEqual((use["neighborhood_facility"], use["residential"]), (True, False))
 
 
 class FlagsTest(unittest.TestCase):
@@ -293,6 +301,47 @@ class FlagsTest(unittest.TestCase):
         self.assertNotIn("LAND_RIGHT_CHECK_NEEDED", general)
         self.assertEqual(general["HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"]["level"], "확인필요")
         self.assertIn("확정일자", general["HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"]["source"])
+
+    def use(self, **kw):
+        base = {"neighborhood_facility": False, "residential": False,
+                "unit_neighborhood_facility": False, "unit_residential": False}
+        base.update(kw)
+        return dict(self.title(), building_use=base)
+
+    def test_general_building_only_neighborhood_facility_is_non_residential(self):
+        # 팀 합의 2026-12-02: 근생으로 확인되면 주의 + HUG 반환보증 대상 제외 안내
+        fl = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True), is_collective=False,
+                                       issued=None, today=None))
+        self.assertEqual(fl["NON_RESIDENTIAL"]["level"], "주의")
+        self.assertTrue(fl["NON_RESIDENTIAL"]["source"].startswith("HUG 전세보증금반환보증 대상에서 제외되는 용도예요"))
+        self.assertNotIn("UNIT_PURPOSE_CHECK_NEEDED", fl)
+
+    def test_mixed_or_collective_needs_unit_check(self):
+        mixed = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True, residential=True),
+                                          is_collective=False, issued=None, today=None))
+        self.assertEqual(mixed["UNIT_PURPOSE_CHECK_NEEDED"]["level"], "확인필요")
+        self.assertNotIn("NON_RESIDENTIAL", mixed)
+        coll = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True), is_collective=True,
+                                         issued=None, today=None))
+        self.assertIn("집합건물 전유부", coll["UNIT_PURPOSE_CHECK_NEEDED"]["source"])
+        self.assertNotIn("NON_RESIDENTIAL", coll)
+
+    def test_unit_detail_decides(self):
+        unit_nf = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True,
+                                                                     unit_neighborhood_facility=True),
+                                            is_collective=True, issued=None, today=None))
+        self.assertEqual(unit_nf["NON_RESIDENTIAL"]["level"], "주의")
+        unit_res = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True, unit_residential=True),
+                                             is_collective=True, issued=None, today=None))
+        self.assertNotIn("UNIT_PURPOSE_CHECK_NEEDED", unit_res)
+        self.assertNotIn("NON_RESIDENTIAL", unit_res)
+
+    def test_photo_without_title_does_not_confirm(self):
+        # 사진이라 건물 유형을 모르면 일반건물 전체 근생으로 단정하지 않는다
+        fl = self.codes(registry_flags(self.summary(), self.use(neighborhood_facility=True), is_collective=False,
+                                       issued=None, today=None, building_basis="unknown", ocr=True))
+        self.assertNotIn("NON_RESIDENTIAL", fl)
+        self.assertIn("UNIT_PURPOSE_CHECK_NEEDED", fl)
 
     def test_trust_level_option(self):
         fl = self.codes(registry_flags(self.summary(trust=1), self.title(), is_collective=True,
