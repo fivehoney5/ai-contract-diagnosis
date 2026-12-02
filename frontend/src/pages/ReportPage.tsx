@@ -76,6 +76,8 @@ function Report({ record }: { record: AnalysisRecord }) {
   // 판단보류 이유: 시세·등기부만. 특약은 못 읽거나 안 올려도 전체 등급을 바꾸지 않는다 (docs/analysis-result.md 특약 표시)
   const missing = r.data_status.items.filter((i) => i.status !== 'ok' && i.part !== 'special_terms')
   const priceItem = r.data_status.items.find((i) => i.part === 'price')
+  // 등기부 사진을 일부만 읽었거나 신뢰도가 낮으면 서버가 reason에 이유를 적어 준다 (PR #35)
+  const registryItem = r.data_status.items.find((i) => i.part === 'registry')
 
   return (
     <article className="report">
@@ -132,7 +134,8 @@ function Report({ record }: { record: AnalysisRecord }) {
                 )}
                 {r.flags.some((f) => f.code === 'HIDDEN_SENIOR_CLAIM_CHECK_NEEDED') && (
                   <li>
-                    <strong>선순위</strong>: 다가구 등은 다른 세대 보증금을 알아야 선순위 부담률을 계산할 수 있어요.
+                    <strong>선순위</strong>: 집합건물이 아니거나(다가구 등) 등기부 사진으로 건물 유형을 확인하지 못해, 다른 세대
+                    보증금을 알아야 선순위 부담률을 계산할 수 있어요.
                   </li>
                 )}
                 {missing.length === 0 && card?.senior_burden_ratio === null && (
@@ -209,7 +212,9 @@ function Report({ record }: { record: AnalysisRecord }) {
                   {card.confidence ? `, 신뢰도 ${card.confidence}` : ''}
                   {card.trade_period ? ` (${formatDate(card.trade_period.from)}–${formatDate(card.trade_period.to)})` : ''}
                 </p>
-                <p className="side-note">70% 이상 주의, 80% 초과 위험</p>
+                <p className="side-note">
+                  70% 이상 주의(팀 기준), 80% 초과 위험(HUG 등기부 확인 안내 기준)
+                </p>
               </>
             ) : (
               <p className="side-note">{priceItem ? partReason(priceItem) : '시세를 구하지 못했어요.'}</p>
@@ -247,7 +252,11 @@ function Report({ record }: { record: AnalysisRecord }) {
               </>
             ) : (
               <p className="side-note">
-                {input.registry_uploaded ? '등기부를 읽지 못했어요.' : '등기부를 올리지 않았어요.'}
+                {registryItem && registryItem.status !== 'ok'
+                  ? partReason(registryItem)
+                  : input.registry_uploaded
+                    ? '등기부를 읽지 못했어요.'
+                    : '등기부를 올리지 않았어요.'}
               </p>
             )}
           </section>
@@ -333,6 +342,16 @@ function termNo(no: number | string | null | undefined): number | null {
   return Number.isNaN(n) ? null : n
 }
 
+/** 직접 쓴 특약 번호. 숫자면 "1.", "(2)"·"-" 같은 문자열은 그대로, 없으면 순서대로 붙인다. */
+function customNo(no: number | string | null | undefined, index: number): string {
+  if (typeof no === 'number' && Number.isFinite(no)) return `${no}.`
+  if (typeof no === 'string' && no.trim()) {
+    const s = no.trim()
+    return /^\d+$/.test(s) ? `${s}.` : s
+  }
+  return `${index + 1}.`
+}
+
 /** 본문 앞에 남은 원문자 번호를 지운다. 번호는 목록에서 한 번만 보여 준다. */
 function stripCircled(text: string): string {
   return text.replace(new RegExp(`^\\s*[${CIRCLED}]\\s*`), '')
@@ -366,7 +385,7 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
               <ol className="terms__list terms__list--base">
                 {base.map((t, i) => {
                   const n = termNo(t.no)
-                  // check_items에 있는 번호(④⑤, 곧 ⑥)는 판정하지 않는 안내 항목이라 선택 태그를 붙이지 않는다.
+                  // check_items에 있는 번호(④⑤⑥)는 판정하지 않는 안내 항목이라 선택 태그를 붙이지 않는다.
                   // 내용은 아래 「원본에서 확인할 항목」에 한 번만 보여 준다 (docs/analysis-result.md 팀 합의).
                   const isCheckItem = n !== null && checkNos.has(n)
                   return (
@@ -418,10 +437,14 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
             ) : custom.length === 0 ? (
               <p className="side-note">직접 쓴 특약을 나눠 읽지 못했어요. 계약서 원본의 ※ 기타 칸을 확인해 주세요.</p>
             ) : (
-              <ol className="terms__list">
-                {custom.map((t) => (
-                  <li key={String(t.no)}>
-                    <p className="doc-text">{t.text}</p>
+              // 서버는 번호를 text에서 빼고 no에만 둔다 (PR #33). 목록 번호 대신 no를 그대로 붙여 원본 번호를 지킨다
+              <ol className="terms__list terms__list--base">
+                {custom.map((t, i) => (
+                  <li key={`${t.no ?? 'x'}-${i}`}>
+                    <p className="doc-text">
+                      <span className="terms__no">{customNo(t.no, i)}</span>
+                      {t.text}
+                    </p>
                   </li>
                 ))}
               </ol>

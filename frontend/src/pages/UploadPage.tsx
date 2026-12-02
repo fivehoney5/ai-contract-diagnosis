@@ -154,6 +154,7 @@ export function UploadPage() {
                 </option>
               ))}
             </select>
+            <p className="field__help">등기부 사진에 표제부가 없으면 이 유형으로 집합건물인지 판단해요.</p>
           </div>
 
           <div className="field">
