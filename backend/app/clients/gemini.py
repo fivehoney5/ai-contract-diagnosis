@@ -11,12 +11,13 @@ API_ROOT = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
 class GeminiEvidenceSelector:
-    def __init__(self, api_key: str, model: str, timeout: float):
+    def __init__(self, api_key: str, model: str, timeout: float, *, post=None):
         if not re.fullmatch(r"gemini-[a-zA-Z0-9.-]+", model):
             raise ValueError("GEMINI_MODEL must be a Gemini model ID")
         self._api_key = api_key
         self._url = f"{API_ROOT}/{model}:generateContent"
         self._timeout = timeout
+        self._post = post
 
     def __call__(self, payload: dict) -> str | None:
         candidates = [
@@ -55,7 +56,7 @@ class GeminiEvidenceSelector:
         if json_mode:
             generation["responseMimeType"] = "application/json"
         try:
-            response = httpx.post(
+            response = (self._post or httpx.post)(
                 self._url,
                 headers={"x-goog-api-key": self._api_key},
                 json={

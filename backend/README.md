@@ -46,6 +46,12 @@ uvicorn app.main:app --reload
 
 Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅니다. 모델이 목록 안의 ID를 반환하면 해당 공개 근거를 먼저 표시합니다. 키나 모델이 빠져 있거나 호출에 실패하면 기존 근거 순서를 사용합니다.
 
+### 리허설 모델 실제 호출 확인
+
+`backend/`에서 `python -m app.services.check_gemini --model gemini-3.5-flash-lite`를 실행합니다. 명령은 가상 신탁등기 신호와 공개 근거만 사용합니다. JSON의 `passed`, `finish_reason`, `model`, `accepted_public_ids`를 공유하면 됩니다. `order_changed`가 false여도 모델이 기존 첫 출처를 골라 결과가 확인됐으면 통과할 수 있습니다. 후보 ID의 적용, 정상 종료 여부는 별도로 확인합니다.
+
+`gemini-3.5-flash-lite`는 확인할 첫 후보입니다. 시연 프로젝트에서 `passed=true`로 확인한 ID를 `GEMINI_MODEL`에 설정합니다. 호출에 실패하면 HTTP 상태와 종료 이유로 권한·한도·모델 설정을 확인합니다. 출력에 키나 API 응답 원문은 포함되지 않습니다.
+
 ## 분석 요청 API
 
 업로드한 등기부·계약서와 입력값으로 `document/` 모듈을 순서대로 돌려 [분석 결과 형식](../docs/analysis-result.md) 하나를 만들고 저장합니다.
