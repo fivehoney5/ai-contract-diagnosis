@@ -103,6 +103,7 @@ def senior_source(cfg: RiskConfig) -> str:
     # docs/examples/analysis-result-ok.json 문구와 같음 (팀 합의 2026-12-02: 70%도 "팀 기준" 대신 HUG 보증료 구간으로 표기)
     band = f"(선순위+보증금)/주택가격, {_pct(cfg.senior_caution)} 이상 주의 / {_pct(cfg.senior_danger)} 초과 위험"
     if (cfg.senior_caution, cfg.senior_danger) == HUG_FEE_BANDS:
-        return (f"{band} (70%·80%는 HUG 전세보증금반환보증 보증료의 부채비율 구간 경계(70% 이하 / 80% 이하 / 80% 초과)로, "
-                f"위험 경고 기준이 아니라 보증료 구간임. 80%는 HUG 등기부 확인 안내의 안전 기준이기도 함)")
+        # 화면 신호 카드에 그대로 보이므로 짧게 쓴다. "위험 경고 기준이 아니라 보증료 구간"이라는 단서와
+        # 80%가 HUG 등기부 확인 안내 기준이기도 하다는 점은 docs/risk-rules.md에만 둔다 (PR #44 리뷰 반영)
+        return f"{band} (70%·80%는 HUG 반환보증 보증료 구간 경계)"
     return f"{band} (팀 기준)"

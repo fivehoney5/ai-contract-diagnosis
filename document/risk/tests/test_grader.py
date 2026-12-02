@@ -162,8 +162,8 @@ class BandTest(unittest.TestCase):
 
     def test_default_senior_source_is_hug_fee_bands(self):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75})[0]
-        self.assertIn("HUG 전세보증금반환보증 보증료의 부채비율 구간 경계(70% 이하 / 80% 이하 / 80% 초과)", f["source"])
-        self.assertIn("위험 경고 기준이 아니라 보증료 구간", f["source"])
+        self.assertTrue(f["source"].endswith("(70%·80%는 HUG 반환보증 보증료 구간 경계)"))
+        self.assertNotIn("위험 경고", f["source"])  # 화면 카드용으로 짧게 (단서는 문서에만)
         self.assertNotIn("팀 기준", f["source"])
         self.assertNotIn("초안", f["source"])
 
