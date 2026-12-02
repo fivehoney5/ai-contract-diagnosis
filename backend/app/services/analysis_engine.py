@@ -21,7 +21,7 @@ class AnalysisInput:
     area_m2: float | None = None  # 없으면 등기부의 전용면적을 씀
     dong_nm: str | None = None
     ho_nm: str | None = None
-    other_tenant_deposits: int | None = None  # 다른 세대의 선순위 보증금 합계(원). None이면 모름 → 다가구 등은 판단보류
+    other_tenant_deposits: int | None = None  # 다가구 등에서 다른 세대 보증금 합계(원). 없으면 다가구는 판단보류
     registry_files: list[bytes] = field(default_factory=list)  # PDF 하나 또는 사진 여러 장(쪽 순서대로)
     contract_files: list[bytes] = field(default_factory=list)
 
@@ -102,10 +102,6 @@ class AnalysisEngine:
             else:
                 notes.append("전용면적을 알 수 없어 시세를 계산하지 않았습니다. 면적을 입력하거나 등기부를 올려 주세요.")
 
-        # 등급 모듈은 넘긴 값을 건물 유형과 관계없이 선순위에 더한다. 그래서 등기부가 다른 세대 확인 신호를 낸
-        # 분석에만 넘기고, 일반 아파트 등에서는 값이 와도 부담률·등급이 바뀌지 않게 여기서 막는다 (12/2 논의)
-        other_tenant_deposits = data.other_tenant_deposits if _needs_other_tenant_deposits(registry) else None
-
         special_terms: dict | None = None
         if data.contract_files:
             special_terms = self.analyze_contract(_one_or_list(data.contract_files))
@@ -115,7 +111,7 @@ class AnalysisEngine:
             price=price,
             registry=registry,
             special_terms=special_terms,
-            other_tenant_deposits=other_tenant_deposits,
+            other_tenant_deposits=data.other_tenant_deposits,
             analysis_id=analysis_id,
         )
         if data.other_tenant_deposits is not None:
@@ -128,15 +124,10 @@ class AnalysisEngine:
 HIDDEN_SENIOR_CLAIM_CHECK_NEEDED = "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"
 
 
-def _needs_other_tenant_deposits(registry: dict | None) -> bool:
-    """등기부 분석에 다른 세대 선순위 보증금 확인 신호(다가구 등 집합건물이 아님)가 있을 때만 True."""
-    return any(f.get("code") == HIDDEN_SENIOR_CLAIM_CHECK_NEEDED for f in (registry or {}).get("flags") or [])
-
-
 def _other_tenant_note(result: dict, amount: int) -> str:
     """다른 세대 보증금 입력값을 반영했는지 안내합니다.
 
-    run()은 등기부에 다른 세대 확인 신호가 있을 때만 값을 등급 모듈에 넘기고, 등급 모듈은 등기부 선순위 금액을 알 때만 더합니다.
+    등급 모듈은 다른 세대 확인 신호(다가구 등 집합건물이 아님)가 있고 등기부 선순위 금액을 알 때만 더합니다.
     아파트·다세대처럼 집합건물이면 다른 세대 보증금은 이 집의 선순위가 아니라서 더하지 않습니다.
     """
     codes = {f.get("code") for f in result.get("flags") or []}

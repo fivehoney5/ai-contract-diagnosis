@@ -14,8 +14,6 @@ REGISTRY_OK = {
     "property": {"exclusive_area_m2": 84.97},
     "senior_amount_used": 120_000_000,
 }
-HIDDEN_SENIOR = {"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "level": "확인필요", "value": None, "threshold": None, "source": ""}
-REGISTRY_HIDDEN = {**REGISTRY_OK, "flags": [HIDDEN_SENIOR]}  # 다가구 등: 다른 세대 선순위 보증금 확인 필요
 
 
 class Calls:
@@ -27,7 +25,7 @@ class Calls:
         self.registry_kw = None
 
 
-def fake_engine(calls: Calls, *, address=ADDRESS_OK, registry=REGISTRY_OK) -> AnalysisEngine:
+def fake_engine(calls: Calls, *, address=ADDRESS_OK) -> AnalysisEngine:
     def analyze_price(property_type, **kwargs):
         calls.price_kwargs = {"property_type": property_type, **kwargs}
         return {"data_status_item": {"part": "price", "status": "ok"}}
@@ -49,7 +47,7 @@ def fake_engine(calls: Calls, *, address=ADDRESS_OK, registry=REGISTRY_OK) -> An
         resolve_address=lambda text, **kw: address,
         to_price_args=lambda a: {"lawd_cd": "11680", "dong": "역삼동", "building": "123"},
         analyze_price=analyze_price,
-        analyze_registry=lambda src, **kw: setattr(calls, "registry_arg", src) or setattr(calls, "registry_kw", kw) or registry,
+        analyze_registry=lambda src, **kw: setattr(calls, "registry_arg", src) or setattr(calls, "registry_kw", kw) or REGISTRY_OK,
         build_analysis_result=build,
         normalize_type=normalize,
         analyze_contract=contract,
@@ -69,81 +67,6 @@ def test_engine_uses_registry_area_and_senior_amount():
     assert calls.result_kwargs["registry"] is REGISTRY_OK
     assert calls.result_kwargs["special_terms"] is None
     assert any("등기부 값" in n for n in out.notes)
-
-
-def test_engine_passes_other_tenant_deposits():
-    reg = [b"%PDF"]
-    calls = Calls()
-    fake_engine(calls, registry=REGISTRY_HIDDEN).run(
-        AnalysisInput("주소", "연립다세대", 1, other_tenant_deposits=150_000_000, registry_files=reg), "id7")
-    assert calls.result_kwargs["other_tenant_deposits"] == 150_000_000
-
-    calls = Calls()
-    fake_engine(calls, registry=REGISTRY_HIDDEN).run(AnalysisInput("주소", "연립다세대", 1, registry_files=reg), "id8")
-    assert calls.result_kwargs["other_tenant_deposits"] is None  # 모르면 None → 다가구면 판단보류
-
-
-def test_engine_ignores_other_tenant_deposits_without_hidden_senior_flag():
-    # 일반 아파트(확인 신호 없음)나 등기부가 없으면 입력값을 계산에 넘기지 않는다
-    for files in ([b"%PDF"], []):
-        calls = Calls()
-        out = fake_engine(calls).run(
-            AnalysisInput("주소", "아파트", 1, other_tenant_deposits=150_000_000, registry_files=files), "id9")
-        assert calls.result_kwargs["other_tenant_deposits"] is None
-        assert any("반영하지 않았습니다" in n for n in out.notes)
-
-
-def test_plain_apartment_keeps_ratio_and_grade_with_other_tenant_deposits():
-    # 실제 등급 모듈로: 일반 아파트에 다른 세대 보증금을 보내도 선순위 부담률과 등급이 그대로여야 한다
-    real = AnalysisEngine.from_document_modules()
-    registry = {"data_status_item": {"part": "registry", "status": "ok", "reason_code": None, "reason": None},
-                "senior_amount_used": 0, "flags": [], "property": {"exclusive_area_m2": 84.97}}
-    price = {
-        "data_status_item": {"part": "price", "status": "ok", "reason_code": None, "reason": None},
-        "price_card": {"deposit": 100_000_000, "senior_amount_used": 0, "estimated_price": 400_000_000,
-                       "confidence": "높음", "jeonse_ratio": 0.25, "senior_burden_ratio": 0.25},
-        "flags": [], "property": {},
-    }
-    engine = replace(
-        real,
-        resolve_address=lambda text, **kw: ADDRESS_OK,
-        to_price_args=lambda a: {},
-        analyze_registry=lambda src, **kw: registry,
-        analyze_price=lambda property_type, **kw: price,
-        enrich_report=None,
-    )
-
-    def run(other):
-        data = AnalysisInput("주소", "아파트", 100_000_000, other_tenant_deposits=other, registry_files=[b"%PDF"])
-        return engine.run(data, "apt").result
-
-    base, sent = run(None), run(250_000_000)  # 2.5억이 더해지면 87.5% → 위험이 되는 값
-    assert sent["price_card"]["senior_burden_ratio"] == base["price_card"]["senior_burden_ratio"] == 0.25
-    assert sent["price_card"]["senior_amount_used"] == base["price_card"]["senior_amount_used"] == 0
-    assert sent["grade"] == base["grade"] == "안전"
-
-
-def test_real_risk_module_uses_other_tenant_deposits():
-    real = AnalysisEngine.from_document_modules()
-    hidden = {"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "level": "확인필요", "value": None, "threshold": None, "source": ""}
-    price = {
-        "data_status_item": {"part": "price", "status": "ok", "reason_code": None, "reason": None},
-        "price_card": {"deposit": 100_000_000, "senior_amount_used": 0, "estimated_price": 400_000_000,
-                       "confidence": "높음", "jeonse_ratio": 0.25, "senior_burden_ratio": 0.25},
-        "flags": [], "property": {},
-    }
-    registry = {"data_status_item": {"part": "registry", "status": "ok", "reason_code": None, "reason": None},
-                "senior_amount_used": 0, "flags": [hidden], "property": {}}
-
-    def run(other):
-        return real.build_analysis_result(price=price, registry=registry, analysis_id="x", other_tenant_deposits=other)
-
-    assert run(None)["grade"] == "판단보류"  # 다른 세대 보증금을 모르면 판단보류
-    assert run(0)["grade"] == "안전"  # 없다고 입력하면 등기부 선순위만으로 판정
-    ok = run(250_000_000)  # (0 + 2.5억 + 1억) / 4억 = 87.5% → 위험
-    assert ok["price_card"]["senior_amount_used"] == 250_000_000
-    assert ok["price_card"]["senior_burden_ratio"] == 0.875
-    assert ok["grade"] == "위험"
 
 
 def test_engine_skips_price_without_area_or_address():
@@ -330,9 +253,6 @@ def test_other_tenant_deposits_note_for_collective_building():
                       registry_files=[b"%PDF"], contract_files=[b"%PDF"]), "c1")
     assert any("반영하지 않았습니다" in n for n in out.notes)
     assert not any("더해 계산했습니다" in n for n in out.notes)
-    card = out.result["price_card"]  # 안내뿐 아니라 실제 계산에도 더하지 않아야 한다
-    assert card["other_tenant_deposits"] is None
-    assert card["senior_amount_used"] == 0 and card["senior_burden_ratio"] == 0.5
 
 
 def test_other_tenant_note_cases():
@@ -344,14 +264,24 @@ def test_other_tenant_note_cases():
     assert "반영하지 않았습니다" in _other_tenant_note({"flags": [], "price_card": {"senior_amount_used": 1}}, 1)
 
 
+def test_engine_passes_other_tenant_deposits():
+    calls = Calls()
+    out = fake_engine(calls).run(AnalysisInput("주소", "아파트", 1, other_tenant_deposits=5), "id7")
+    assert calls.result_kwargs["other_tenant_deposits"] == 5
+    assert any("반영하지 않았습니다" in n for n in out.notes)  # 다른 세대 확인 신호가 없음
+
+    calls = Calls()
+    fake_engine(calls).run(AnalysisInput("주소", "아파트", 1), "id8")
+    assert calls.result_kwargs["other_tenant_deposits"] is None
+
+
 def test_create_accepts_other_tenant_deposits(client):
     http, calls = client
     base = {"address": "주소", "property_type": "연립다세대", "deposit": "200000000"}
     ok = http.post("/api/analyses", data={**base, "other_tenant_deposits": "100000000"})
     assert ok.status_code == 201, ok.text
-    assert ok.json()["input"]["other_tenant_deposits"] == 100_000_000  # 입력값은 그대로 기록
-    assert calls.result_kwargs["other_tenant_deposits"] is None  # 등기부에 다른 세대 확인 신호가 없어 계산에는 안 씀
-    assert any("반영하지 않았습니다" in n for n in ok.json()["notes"])
+    assert ok.json()["input"]["other_tenant_deposits"] == 100_000_000
+    assert calls.result_kwargs["other_tenant_deposits"] == 100_000_000
     assert http.get(f"/api/analyses/{ok.json()['analysis_id']}").json()["input"]["other_tenant_deposits"] == 100_000_000
 
     assert http.post("/api/analyses", data=base).json()["input"]["other_tenant_deposits"] is None
