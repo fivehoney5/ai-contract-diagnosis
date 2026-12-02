@@ -176,7 +176,7 @@ class FetchTests(unittest.TestCase):
         self.assertFalse(info.unit_is_residential)
         self.assertEqual(info.unit_purpose, "소매점")
         self.assertEqual(info.flags, [FLAG_NON_RESIDENTIAL])
-        self.assertEqual(s.calls[1][1]["hoNm"], "101")
+        self.assertEqual(s.calls[1][1]["hoNm"], "101호")  # 대장 표기 '101호'부터 찾음
 
     def test_same_ho_in_two_dongs_with_different_purpose_needs_check(self):
         s = FakeSession({
@@ -305,12 +305,15 @@ def area_unit(ho, area, dong="", gb="전유"):
 class AreaSession(FakeSession):
     """실제 API처럼 hoNm이 정확히 같은 행만 돌려주고, numOfRows·pageNo로 나눠 준다."""
 
-    def __init__(self, rows):
+    def __init__(self, rows, titles=()):
         super().__init__({})
         self.rows = rows  # (호 이름, item XML)
+        self.titles = list(titles)
 
     def get(self, url, params=None, timeout=None):
         self.calls.append((url.rsplit("/", 1)[1], params))
+        if url.endswith("getBrTitleInfo"):
+            return FakeResp(resp(self.titles))
         hit = [x for ho, x in self.rows if ho == params["hoNm"]]
         n, page = int(params["numOfRows"]), int(params["pageNo"])
         return FakeResp(resp(hit[(page - 1) * n: page * n]))
@@ -325,6 +328,14 @@ class UnitAreaTests(unittest.TestCase):
         s = AreaSession(area_rows(*rows))
         kw.setdefault("ho_nm", "301")
         return find_unit_area("1150010300", "355-14", service_key="k", session=s, **kw), s
+
+    def test_unit_purpose_finds_ho_written_with_suffix(self):
+        # 대장에 '1003호', 동은 '626동'으로 적힌 단지: 주소 모듈은 '1003', '626'처럼 글자를 떼고 넘김
+        s = AreaSession(area_rows(unit("1003호", "03000", "소매점", dong="626동")), titles=[title("626동", regstr="2")])
+        info = fetch_building_info("1150010300", "355-14", dong_nm="626", ho_nm="1003", service_key="k", session=s)
+        self.assertFalse(info.unit_is_residential)
+        self.assertFalse(any("동이 없어" in n for n in info.notes))  # '626'과 대장의 '626동'을 같은 동으로 봄
+        self.assertEqual(info.flags, [FLAG_NON_RESIDENTIAL])
 
     def test_single_unit_area(self):
         r, s = self.find([area_unit("301", "29.8"), area_unit("301", "5.1", gb="공용")])

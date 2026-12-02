@@ -205,7 +205,7 @@ def fetch_building_info(
     # 주건축물(부속건축물 제외)만, 동 이름을 넣었으면 그 동을 우선
     main = [t for t in titles if _t(t, "mainAtchGbCd") in ("0", "")] or titles
     if dong_nm:
-        picked = [t for t in main if _t(t, "dongNm").replace(" ", "") == dong_nm.replace(" ", "")]
+        picked = [t for t in main if _norm_dong(_t(t, "dongNm")) == _norm_dong(dong_nm)]
         if picked:
             main = picked
         else:
@@ -241,11 +241,7 @@ def fetch_building_info(
 
     if ho_nm:
         info.unit_dong, info.unit_ho = dong_nm or "", ho_nm
-        params = dict(base, hoNm=ho_nm)
-        if dong_nm:
-            params["dongNm"] = dong_nm
-        units = [u for u in _call(http, EXPOS_OP, params, timeout, use, service_key) if _t(u, "exposPubuseGbCdNm") == "전유"]
-        units = [u for u in units if _t(u, "hoNm") == ho_nm and (not dong_nm or _t(u, "dongNm") == dong_nm)]
+        units = _unit_rows(http, base, ho_nm, dong_nm, timeout, use, service_key)
         judged = [
             (u, is_residential_purpose(_t(u, "mainPurpsCd"), _t(u, "mainPurpsCdNm"), _t(u, "etcPurps")))
             for u in units
@@ -317,6 +313,25 @@ def _expos_rows(http, params: dict, timeout: float, cache, service_key: str | No
     return rows
 
 
+def _unit_rows(http, base: dict, ho_nm: str, dong_nm: str | None, timeout: float, cache, service_key: str | None) -> list[ET.Element]:
+    """전유공용면적에서 그 호(동을 넣으면 그 동의 호)의 '전유' 행만 돌려준다.
+
+    대장의 호 이름은 '1003호'로 적힌 곳과 '1003'으로 적힌 곳이 있고, API는 정확히 같은 값만 찾는다.
+    그래서 두 표기로 차례로 찾고, 동은 API 조건에 넣지 않고 '101동'과 '101'을 같게 보며 직접 거른다.
+    """
+    ho = _norm_ho(ho_nm)
+    params = {k: v for k, v in base.items() if k not in ("hoNm", "dongNm", "pageNo")}
+    params["numOfRows"] = AREA_PAGE_ROWS
+    for ho_query in (f"{ho}호", ho):
+        rows = _expos_rows(http, dict(params, hoNm=ho_query), timeout, cache, service_key)
+        units = [u for u in rows if _t(u, "exposPubuseGbCdNm") == "전유" and _norm_ho(_t(u, "hoNm")) == ho]
+        if dong_nm:
+            units = [u for u in units if _norm_dong(_t(u, "dongNm")) == _norm_dong(dong_nm)]
+        if units:
+            return units
+    return []
+
+
 def find_unit_area(
     bjdong_code: str,
     jibun: str,
@@ -348,22 +363,13 @@ def find_unit_area(
     except ValueError as e:
         return {"area_m2": None, "note": f"주소 형식 때문에 건축물대장에서 전용면적을 찾지 못했습니다: {e}"}
 
-    base = {"sigunguCd": sgg, "bjdongCd": bjd, "platGbCd": plat_gb, "bun": bun, "ji": ji, "numOfRows": AREA_PAGE_ROWS}
-    http, use = session or requests.Session(), resolve_cache(cache, session)
-    units: list[ET.Element] = []
+    base = {"sigunguCd": sgg, "bjdongCd": bjd, "platGbCd": plat_gb, "bun": bun, "ji": ji}
     try:
-        # 대장의 호 이름은 '1003호'로 적힌 곳과 '1003'으로 적힌 곳이 있고, API는 정확히 같은 값만 찾는다
-        for ho_query in (f"{ho}호", ho):
-            rows = _expos_rows(http, dict(base, hoNm=ho_query), timeout, use, service_key)
-            units = [u for u in rows if _t(u, "exposPubuseGbCdNm") == "전유" and _norm_ho(_t(u, "hoNm")) == ho]
-            if units:
-                break
+        units = _unit_rows(session or requests.Session(), base, ho, dong_nm, timeout, resolve_cache(cache, session), service_key)
     except RuntimeError as e:  # BuildingRegisterError, .env에 키가 없음
         return {"area_m2": None, "note": "건축물대장을 조회하지 못해 전용면적을 자동으로 찾지 못했습니다.", "detail": str(e)}
 
     label = f"{dong_nm + ' ' if dong_nm else ''}{ho}호"
-    if dong_nm:
-        units = [u for u in units if _norm_dong(_t(u, "dongNm")) == _norm_dong(dong_nm)]
     if not units:
         return {"area_m2": None, "note": f"건축물대장 전유부에서 {label}를 찾지 못해 전용면적을 자동으로 채우지 않았습니다."}
 
