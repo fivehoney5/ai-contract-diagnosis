@@ -130,6 +130,10 @@ def _other_tenant_note(result: dict, amount: int) -> str:
     등급 모듈은 다른 세대 확인 신호(다가구 등 집합건물이 아님)가 있고 등기부 선순위 금액을 알 때만 더합니다.
     아파트·다세대처럼 집합건물이면 다른 세대 보증금은 이 집의 선순위가 아니라서 더하지 않습니다.
     """
+    registry = next((i for i in (result.get("data_status") or {}).get("items") or [] if i.get("part") == "registry"), None)
+    if registry is not None and registry.get("status") != "ok":
+        # 등기부가 없거나 못 읽으면 다가구인지 알 수 없음
+        return "등기부를 확인하지 못해 입력한 다른 세대 보증금을 반영하지 못했습니다."
     codes = {f.get("code") for f in result.get("flags") or []}
     if HIDDEN_SENIOR_CLAIM_CHECK_NEEDED not in codes:
         return "다른 세대 보증금 확인이 필요한 건물(다가구 등)이 아니라 입력한 다른 세대 보증금은 반영하지 않았습니다."
