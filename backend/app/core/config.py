@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # 저장소 루트의 .env를 읽습니다 (backend/app/core/config.py 기준 세 단계 위).
@@ -19,7 +20,10 @@ class Settings(BaseSettings):
     api_prefix: str = "/api"
     cors_origins: list[str] = ["http://localhost:5173", "http://localhost:3000"]
 
-    llm_api_key: str = ""
+    llm_api_key: SecretStr = SecretStr("")
+    gemini_api_key: SecretStr = SecretStr("")
+    gemini_model: str = ""
+    gemini_timeout: float = Field(default=5.0, gt=0, le=30)
 
     # 국가법령정보 공동활용
     law_api_oc: str = ""

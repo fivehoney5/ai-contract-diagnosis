@@ -40,6 +40,12 @@ uvicorn app.main:app --reload
 - 헬스체크: http://localhost:8000/api/health
 - API 문서(Swagger): http://localhost:8000/docs
 
+## Gemini 공개 근거 선택
+
+시연 서버의 저장소 루트 `.env`에 `GEMINI_API_KEY`와 해당 키의 프로젝트에서 `generateContent`를 지원하는 `GEMINI_MODEL` ID를 설정하고 서버를 재시작합니다. 기존 `LLM_API_KEY`를 이미 설정했다면 키 이름은 그대로 둘 수 있습니다. `GEMINI_TIMEOUT`은 선택 설정이며 기본 5초입니다.
+
+Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅니다. 모델이 목록 안의 ID를 반환하면 해당 공개 근거를 먼저 표시합니다. 키나 모델이 빠져 있거나 호출에 실패하면 기존 근거 순서를 사용합니다.
+
 ## 분석 요청 API
 
 업로드한 등기부·계약서와 입력값으로 `document/` 모듈을 순서대로 돌려 [분석 결과 형식](../docs/analysis-result.md) 하나를 만들고 저장합니다.
