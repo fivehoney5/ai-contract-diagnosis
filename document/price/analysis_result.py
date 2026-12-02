@@ -16,7 +16,13 @@ from __future__ import annotations
 import logging
 from datetime import date
 
-from .building_register import CHECK_UNIT_PURPOSE, CHECK_VIOLATION, FLAG_NON_RESIDENTIAL, parse_jibun
+from .building_register import (
+    CHECK_UNIT_PURPOSE,
+    CHECK_VIOLATION,
+    FLAG_NON_RESIDENTIAL,
+    UNIT_CHECK_AMBIGUOUS_HO,
+    parse_jibun,
+)
 from .estimator import (
     BUILD_YEAR_UNKNOWN,
     BUILDING_NOT_IDENTIFIED,
@@ -55,7 +61,9 @@ REASON_CODE_MAP = {
 
 CONFIDENCE_KO = {"high": "높음", "medium": "중간", "low": "낮음"}
 
-# 신호 level (NON_RESIDENTIAL은 임시·팀 확인 필요, PRICE_INFLATION_SUSPECTED 30% 초과 주의는 11/29 팀 확정)
+# 신호 level (팀 합의 2026-12-02)
+# PRICE_INFLATION_SUSPECTED는 주의 -> 확인필요(등급 영향 없음). 30%는 공식 수치 근거가 없어 안내를 띄우는 팀 기준
+# NON_RESIDENTIAL은 주의 확정 (임차할 호실이 근린생활시설 등으로 확인되면 최소 주의, 판단보류로 두지 않음)
 LEVEL_CAUTION = "주의"
 LEVEL_CHECK = "확인필요"
 
@@ -66,6 +74,36 @@ PRICE_API_UNAVAILABLE_MSG = "실거래가 서비스에 일시적으로 연결할
 PRICE_PARSE_FAILED_MSG = "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 VIOLATION_SOURCE = "공공데이터 건축물대장 API에 위반건축물 항목 없음, 건축물대장 열람본 확인 필요"
+
+# 근린생활시설 안내 (팀 합의 2026-12-02). 근거: 서울주거포털 HUG 전세보증금반환보증 안내
+# https://housing.seoul.go.kr/site/main/content/sh01_060400 "근린생활시설 등은 보증대상 주택이 아닙니다"
+HUG_EXCLUDED_NOTICE = "HUG 전세보증금반환보증 대상에서 제외되는 용도예요 (근린생활시설 등 주거용이 아님)."
+HUG_EXCLUDED_BASIS = "HUG 전세보증금반환보증 안내 \"근린생활시설 등은 보증대상 주택이 아닙니다\" (서울주거포털)"
+UNIT_PURPOSE_NOTICE = "호실 용도 확인 필요."
+
+
+def unit_purpose_source(est: PriceEstimate | None) -> str:
+    """호실 용도 확인 필요 안내 문구. 같은 호수가 여러 동이면 동을 넣으라고, 그 밖에는 건축물대장에서 호실 용도를 보라고 안내."""
+    info = est.building_info if est is not None else None
+    if info is not None and info.unit_check_reason == UNIT_CHECK_AMBIGUOUS_HO:
+        why = "같은 호수가 여러 동에 있고 용도가 달라 계약서의 동 확인 필요"
+    elif info is not None and info.is_collective:
+        why = "건물에 근린생활시설 등 주거용이 아닌 부분이 있어 집합건물 전유부에서 계약할 호실의 용도 확인 필요"
+    else:
+        why = "건물에 근린생활시설 등 주거용이 아닌 부분이 있어 건축물대장(집합건물이면 전유부)에서 계약할 호실의 용도 확인 필요"
+    return (f"{UNIT_PURPOSE_NOTICE} 공공데이터 건축물대장 API ({why}). "
+            "근린생활시설이면 HUG 전세보증금반환보증 대상이 아님")
+
+
+INFLATION_NOTICE = "주변 시세보다 높아요. 감정평가나 주변 시세를 확인하세요."
+
+
+def inflation_source(label: str, threshold: float) -> str:
+    """신축 부풀림 의심 안내 문구. 앞 문장은 화면 안내, 괄호 안은 근거."""
+    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 3년 이내 신축의 ㎡당 가격이 같은 동 비슷한 면적·연식 "
+            f"거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {round(threshold * 100):g}%는 공식 수치가 아니라 "
+            "안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
+            "(찾기쉬운 생활법령정보 백문백답 \"전세사기피해의 유형\")")
 
 
 def map_reason_code(detail_code: str | None) -> str | None:
@@ -119,21 +157,21 @@ def price_flags(
             ))
         if INFLATION_WARNING in est.warnings and est.price_per_m2 and est.dong_reference_price_per_m2:
             flags.append(_flag(
-                INFLATION_WARNING, LEVEL_CAUTION,
+                INFLATION_WARNING, LEVEL_CHECK,
                 _ratio(est.price_per_m2 / est.dong_reference_price_per_m2 - 1), inflation_threshold,
-                f"국토교통부 {label} 매매 실거래가 (신축 ㎡당 가격과 같은 동 비슷한 면적·연식 거래의 ㎡당 중앙값 비교)",
+                inflation_source(label, inflation_threshold),
             ))
         if FLAG_NON_RESIDENTIAL in est.building_flags:
+            info = est.building_info
+            what = (f"전유부 {info.unit_ho}호 용도: {info.unit_purpose}" if info is not None and info.unit_is_residential is False
+                    else "일반건축물이고 주용도가 모두 주거용이 아님")
             flags.append(_flag(
                 FLAG_NON_RESIDENTIAL, LEVEL_CAUTION, None, None,
-                "공공데이터 건축물대장 API (주용도 또는 해당 호 전유부 용도가 주거용이 아님)",
+                f"{HUG_EXCLUDED_NOTICE} 공공데이터 건축물대장 API ({what}), {HUG_EXCLUDED_BASIS}",
             ))
     checks = est.checks_needed if est is not None else [CHECK_VIOLATION]
     if CHECK_UNIT_PURPOSE in checks:
-        flags.append(_flag(
-            CHECK_UNIT_PURPOSE, LEVEL_CHECK, None, None,
-            "공공데이터 건축물대장 API 전유부 (같은 호수가 여러 건이고 용도가 달라 동 확인 필요)",
-        ))
+        flags.append(_flag(CHECK_UNIT_PURPOSE, LEVEL_CHECK, None, None, unit_purpose_source(est)))
     if CHECK_VIOLATION in checks:
         flags.append(_flag(CHECK_VIOLATION, LEVEL_CHECK, None, None, VIOLATION_SOURCE))
     return flags
