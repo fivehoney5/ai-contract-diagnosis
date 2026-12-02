@@ -170,6 +170,8 @@ export interface InputSummary {
   area_m2: number | null
   dong_nm: string | null
   ho_nm: string | null
+  /** 다가구 등 다른 세대 보증금 합계(원). 입력하지 않았거나 예전 분석이면 null·없음 */
+  other_tenant_deposits?: number | null
   registry_uploaded: boolean
   registry_pages: number
   contract_pages: number
@@ -199,6 +201,7 @@ export interface AnalysisRequest {
   area_m2?: number
   dong_nm?: string
   ho_nm?: string
+  other_tenant_deposits?: number
   registry_files: File[]
   contract_files: File[]
 }

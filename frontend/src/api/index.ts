@@ -51,6 +51,7 @@ export function createAnalysis(req: AnalysisRequest, signal?: AbortSignal): Prom
   if (req.area_m2 !== undefined) form.append('area_m2', String(req.area_m2))
   if (req.dong_nm) form.append('dong_nm', req.dong_nm)
   if (req.ho_nm) form.append('ho_nm', req.ho_nm)
+  if (req.other_tenant_deposits !== undefined) form.append('other_tenant_deposits', String(req.other_tenant_deposits))
   req.registry_files.forEach((f) => form.append('registry_file', f))
   req.contract_files.forEach((f) => form.append('contract_files', f))
   return request<AnalysisRecord>('/analyses', { method: 'POST', body: form, signal })

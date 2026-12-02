@@ -69,6 +69,39 @@ def test_engine_uses_registry_area_and_senior_amount():
     assert any("등기부 값" in n for n in out.notes)
 
 
+def test_engine_passes_other_tenant_deposits():
+    calls = Calls()
+    fake_engine(calls).run(AnalysisInput("주소", "연립다세대", 1, other_tenant_deposits=150_000_000), "id7")
+    assert calls.result_kwargs["other_tenant_deposits"] == 150_000_000
+
+    calls = Calls()
+    fake_engine(calls).run(AnalysisInput("주소", "연립다세대", 1), "id8")
+    assert calls.result_kwargs["other_tenant_deposits"] is None  # 모르면 None → 다가구면 판단보류
+
+
+def test_real_risk_module_uses_other_tenant_deposits():
+    real = AnalysisEngine.from_document_modules()
+    hidden = {"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "level": "확인필요", "value": None, "threshold": None, "source": ""}
+    price = {
+        "data_status_item": {"part": "price", "status": "ok", "reason_code": None, "reason": None},
+        "price_card": {"deposit": 100_000_000, "senior_amount_used": 0, "estimated_price": 400_000_000,
+                       "confidence": "높음", "jeonse_ratio": 0.25, "senior_burden_ratio": 0.25},
+        "flags": [], "property": {},
+    }
+    registry = {"data_status_item": {"part": "registry", "status": "ok", "reason_code": None, "reason": None},
+                "senior_amount_used": 0, "flags": [hidden], "property": {}}
+
+    def run(other):
+        return real.build_analysis_result(price=price, registry=registry, analysis_id="x", other_tenant_deposits=other)
+
+    assert run(None)["grade"] == "판단보류"  # 다른 세대 보증금을 모르면 판단보류
+    assert run(0)["grade"] == "안전"  # 없다고 입력하면 등기부 선순위만으로 판정
+    ok = run(250_000_000)  # (0 + 2.5억 + 1억) / 4억 = 87.5% → 위험
+    assert ok["price_card"]["senior_amount_used"] == 250_000_000
+    assert ok["price_card"]["senior_burden_ratio"] == 0.875
+    assert ok["grade"] == "위험"
+
+
 def test_engine_skips_price_without_area_or_address():
     calls = Calls()
     out = fake_engine(calls).run(AnalysisInput("주소", "아파트", 1), "id2")
@@ -149,6 +182,18 @@ def test_create_then_get_analysis(client):
     assert got["notes"] == body["notes"]
     listed = http.get("/api/analyses").json()
     assert listed[0]["analysis_id"] == body["analysis_id"] and listed[0]["grade"] == "주의"
+
+
+def test_create_accepts_other_tenant_deposits(client):
+    http, calls = client
+    base = {"address": "주소", "property_type": "연립다세대", "deposit": "100000000"}
+    body = http.post("/api/analyses", data={**base, "other_tenant_deposits": "150000000"}).json()
+    assert body["input"]["other_tenant_deposits"] == 150_000_000
+    assert calls.result_kwargs["other_tenant_deposits"] == 150_000_000
+
+    body = http.post("/api/analyses", data=base).json()
+    assert body["input"]["other_tenant_deposits"] is None
+    assert http.post("/api/analyses", data={**base, "other_tenant_deposits": "-1"}).status_code == 422
 
 
 def test_create_rejects_bad_input(client):

@@ -21,6 +21,7 @@ class AnalysisInput:
     area_m2: float | None = None  # 없으면 등기부의 전용면적을 씀
     dong_nm: str | None = None
     ho_nm: str | None = None
+    other_tenant_deposits: int | None = None  # 다가구 등 다른 세대 보증금 합계(원). None이면 모름
     registry_files: list[bytes] = field(default_factory=list)  # PDF 하나 또는 사진 여러 장(쪽 순서대로)
     contract_files: list[bytes] = field(default_factory=list)
 
@@ -111,6 +112,7 @@ class AnalysisEngine:
             registry=registry,
             special_terms=special_terms,
             analysis_id=analysis_id,
+            other_tenant_deposits=data.other_tenant_deposits,
         )
         if self.enrich_report is not None:
             result = self.enrich_report(result)
