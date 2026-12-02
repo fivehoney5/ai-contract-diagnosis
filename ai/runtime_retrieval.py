@@ -11,6 +11,15 @@ from .report_retrieval import LEASE_RIGHT_SOURCES
 logger = logging.getLogger(__name__)
 TOPICS = {
     "lease": LEASE_RIGHT_SOURCES,
+    "registry_recheck": (("incident", "잔금 지급 직전 등기부 재확인 당일 임대인 변경 주택담보대출", {
+        "incident:hug:same-day-owner-change": None,
+    }),),
+    "ownership_restriction": (("qna", "임대인 국세 체납 주택 압류 보증금 반환", {
+        "qna:6443": "임대인의 국세 체납으로 임차주택이 압류된 상황을 다룬 생활법령 문답입니다.",
+    }),),
+    "senior_burden": (("incident", "선순위 임차보증금 근저당 허위 고지", {
+        "incident:hug:senior-claims": None,
+    }),),
     "other_tenants": (("law", "확정일자 부여현황 다른 세대 보증금 임대차 정보제공", OTHER_TENANT_EVIDENCE),),
     "return_delay": (("qna", "새로운 세입자가 들어오면 보증금을 돌려준다고 합니다 보증금 반환", DEPOSIT_RETURN_EVIDENCE),),
     "trust": (("incident", "신탁회사 동의 없는 계약 임대 권한", {

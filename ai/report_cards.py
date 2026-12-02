@@ -90,13 +90,21 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             continue
         seen.add(code)
         if code == "SENIOR_BURDEN_HIGH":
-            cards.append(build_senior_burden_card(flag, analysis.get("price_card") or {}))
+            card = build_senior_burden_card(flag, analysis.get("price_card") or {})
+            if retrieve is not None:
+                card["evidence"] = evidence_for("senior_burden", retrieve)
+            cards.append(card)
         elif code == "REGISTRY_OUTDATED":
             guides = load_registry_guides() if registry_guides is None else registry_guides
-            cards.append(build_registry_card(flag, search_registry_guides(guides)))
+            evidence = search_registry_guides(guides)
+            if registry_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("registry_recheck", retrieve))
+            cards.append(build_registry_card(flag, evidence))
         elif code == "OWNERSHIP_RESTRICTED":
             guides = load_restriction_guides() if restriction_guides is None else restriction_guides
             evidence = search_restriction_guides(guides)
+            if restriction_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("ownership_restriction", retrieve))
             count = flag.get("value")
             description = "분석한 등기부에서 소유권을 제한하는 등기 항목이 확인됐어요."
             if type(count) is int and count > 0:

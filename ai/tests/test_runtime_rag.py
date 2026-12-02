@@ -63,6 +63,20 @@ class RuntimeRagTests(unittest.TestCase):
         )
         self.assertEqual(invalid, enrich_analysis_result(original, retrieve=make_retriever()))
 
+    def test_extra_risk_cards_attach_only_their_own_public_sources(self):
+        original = analysis("특약 예시")
+        expected = {
+            "REGISTRY_OUTDATED": "incident:hug:same-day-owner-change",
+            "OWNERSHIP_RESTRICTED": "qna:6443",
+            "SENIOR_BURDEN_HIGH": "incident:hug:senior-claims",
+        }
+        original["flags"] = [{"code": code, "level": "주의"} for code in expected]
+        result = enrich_analysis_result(original, retrieve=make_retriever())
+        self.assertEqual((result["grade"], result["flags"]), (original["grade"], original["flags"]))
+        for card in result["report_cards"]:
+            actual = [item["id"] for item in card["evidence"] if not item["id"].startswith("guide:")]
+            self.assertEqual(actual, [expected[card["code"]]])
+
     def test_hybrid_unavailable_falls_back_to_bm25(self):
         with patch.dict("sys.modules", {"sentence_transformers": None}):
             retrieve = make_retriever("hybrid")
