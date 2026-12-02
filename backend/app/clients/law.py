@@ -43,11 +43,11 @@ class LawApiClient:
         except ValueError as exc:
             raise ExternalApiError(SOURCE, str(exc)) from exc
 
-    async def search(self, query: str, target: str = "law", page: int = 1, display: int = 20) -> Any:
-        """법령·판례 등 목록 검색."""
+    async def search(self, query: str, target: str = "law", page: int = 1, display: int = 20, **extra: Any) -> Any:
+        """법령·판례 등 목록 검색. extra는 그대로 넘깁니다 (예: 판례 본문 검색 search=2)."""
         return await self._get(
             "lawSearch.do",
-            {"target": target, "query": query, "page": page, "display": display},
+            {"target": target, "query": query, "page": page, "display": display, **extra},
         )
 
     async def detail(self, item_id: str, target: str = "law") -> Any:

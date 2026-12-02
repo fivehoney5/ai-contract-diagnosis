@@ -9,7 +9,7 @@ backend/
 ├── app/
 │   ├── main.py          # FastAPI 앱 생성, CORS, 라우터 등록
 │   ├── core/config.py   # 환경변수 설정 (저장소 루트 .env)
-│   ├── collectors/      # 지식베이스 수집 (laws.py: 법령 조문, qna.py: 백문백답)
+│   ├── collectors/      # 지식베이스 수집 (laws.py: 법령 조문, qna.py: 백문백답, precedents.py: 대법원 판례)
 │   ├── services/        # 분석 실행(analysis_engine.py)과 결과 저장(analysis_store.py)
 │   ├── clients/         # 외부 API 클라이언트
 │   │   ├── law.py           # 국가법령정보 공동활용
@@ -133,11 +133,12 @@ uvicorn app.main:app --reload
 
 ## 지식베이스 수집
 
-법령 조문과 백문백답을 모아 `data/knowledge_base/`에 저장합니다. 형식과 대상은 [지식베이스 README](../data/knowledge_base/README.md)를 참고하세요.
+법령 조문, 백문백답, 대법원 판례를 모아 `data/knowledge_base/`에 저장합니다. 형식과 대상은 [지식베이스 README](../data/knowledge_base/README.md)를 참고하세요.
 
 ```bash
 python -m app.collectors.laws   # 법령 조문 (LAW_API_OC 필요)
 python -m app.collectors.qna    # 백문백답 (PUBLIC_DATA_API_KEY 필요)
+python -m app.collectors.precedents  # 대법원 판례 (LAW_API_OC 필요)
 ```
 
 ## 테스트
