@@ -59,16 +59,22 @@ uvicorn app.main:app --reload
 | `deposit` | O | 보증금(원) |
 | `area_m2` |  | 전용면적(㎡). 없으면 등기부 전용면적을 씀 |
 | `dong_nm`, `ho_nm` |  | 주소에 동·호가 없을 때 |
-| `other_tenant_deposits` |  | 다른 세대의 선순위 보증금 합계(원, 0 이상). 확인 결과 없으면 `0`, 모르면 비움(→ `판단보류`). 등기부 분석에 `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`가 있을 때만 계산에 쓰고, 일반 아파트 등에서는 값이 와도 무시함 |
+| `other_tenant_deposits` |  | 다른 세대의 선순위 보증금 합계(원, 0 이상). 다가구 등 집합건물이 아니면 등기부에 다른 세입자 보증금이 안 나와서, 이 값이 없으면 등급이 `판단보류`. 확정일자 부여현황·전입세대 열람으로 확인한 값을 넣으면 선순위에 더해 계산함. 확인 결과 없으면 `0`, 모르면 비움. 등기부 분석에 다른 세대 확인 신호(`HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`)가 있을 때만 계산에 쓰고, 일반 아파트 등에서는 값이 와도 선순위 부담률·등급에 반영하지 않고 `notes`에 안내함 |
 | `registry_file` |  | 등기사항전부증명서 PDF, 스캔본 또는 사진. 여러 장 가능(쪽 순서대로) |
 | `contract_files` |  | 계약서 PDF 또는 사진. 여러 장 가능(쪽 순서대로) |
 
 파일은 PDF, JPG, PNG, WEBP만 받습니다. 아이폰 HEIC 사진은 OCR 모듈이 열지 못해서 415로 거절하고 JPG로 바꿔 올리라고 안내합니다. 사진·스캔본은 RapidOCR로 읽고, 처음 실행할 때 모델(약 20MB)을 내려받습니다.
 
-처리 순서는 주소 → 등기부 → 시세(등기부의 선순위 금액과 전용면적 사용) → 특약 → 위험 등급입니다. 빠진 입력이나 실패한 단계는 결과의 `data_status`에 남고, 왜 건너뛰었는지는 응답의 `notes`에 적습니다.
+처리 순서는 주소 → 등기부(입력한 주택 유형을 함께 넘김) → 시세(등기부의 선순위 금액과 전용면적 사용) → 특약 → 위험 등급(다른 세대 보증금 반영) → AI 리포트 카드입니다. 빠진 입력이나 실패한 단계는 결과의 `data_status`에 남고, 왜 건너뛰었는지는 응답의 `notes`에 적습니다.
+
+응답은 `{analysis_id, created_at, input, result, notes}`입니다. `input`은 입력 요약(파일은 `registry_pages`·`contract_pages` 장수만), `result`는 [분석 결과 형식](../docs/analysis-result.md)이고 아래 칸이 붙습니다.
+
+- `report_cards`: 위험 신호마다 설명·할 일·공개 근거 ([ai/report_cards.py](../ai/README.md)). 저장 전에 붙여서 조회해도 같습니다.
+- `clause_review`: 계약서 특약의 담보권 제한 문구 검토 ([ai/clause_review.py](../ai/README.md)). 계약서를 올렸을 때만 있습니다. 등급에는 반영하지 않습니다.
 
 - 원본 파일은 저장하지 않고, 입력 요약과 결과만 `backend/var/analyses.db`(SQLite)에 저장합니다. DB가 정해지면 `analysis_store.py`만 바꿉니다.
 - 주소는 `JUSO_API_KEY`, 시세는 국토교통부 실거래가·건축물대장 API를 활용신청한 `PUBLIC_DATA_API_KEY`가 있어야 합니다. 없으면 해당 부분이 `API_UNAVAILABLE`로 실패하고 등급은 `판단보류`가 됩니다.
+- 실거래가·건축물대장 응답은 `document/api_cache`가 SQLite에 저장해 두고 다시 씁니다. API가 실패하면 만료된 저장본을 쓰고 결과의 `data_source`·`data_saved_at`에 표시합니다. `.env`의 `PUBLIC_API_CACHE=off`로 끄고, `PUBLIC_API_CACHE_PATH`로 위치를 바꿉니다(기본 `data/local/public_api_cache.sqlite`). 자세한 내용은 [document/api_cache](../document/api_cache/README.md)를 참고하세요.
 
 ## 외부 API 키 등록
 
@@ -77,7 +83,8 @@ uvicorn app.main:app --reload
 | 변수 | 값 |
 | --- | --- |
 | `LAW_API_OC` | 국가법령정보 공동활용(open.law.go.kr) 신청 시 등록한 이메일의 `@` 앞부분 |
-| `PUBLIC_DATA_API_KEY` | 공공데이터포털 마이페이지의 일반 인증키 중 **Decoding** 키 |
+| `PUBLIC_DATA_API_KEY` | 공공데이터포털 마이페이지의 일반 인증키 중 **Decoding** 키. 분석에는 국토교통부 아파트·오피스텔·연립다세대 매매 실거래가와 건축HUB 건축물대장정보를 활용신청해야 함 |
+| `JUSO_API_KEY` | 도로명주소 개발자센터(business.juso.go.kr)의 검색 API 승인키 |
 
 서버를 켜고 http://localhost:8000/docs 에서 확인합니다.
 
