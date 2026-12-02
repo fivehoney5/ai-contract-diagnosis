@@ -17,7 +17,7 @@ Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | pyth
 
 ## 서버 연동
 
-분석 결과 저장 전에 두 카드가 `result.report_cards`에 추가됩니다. 이전 결과에서 필드가 없으면 빈 목록으로 표시합니다.
+분석 결과 저장 전에 해당 카드가 `result.report_cards`에 추가됩니다. 이전 결과에서 필드가 없으면 빈 목록으로 표시합니다.
 
 ## 등기부 재확인 근거 검색
 
@@ -49,3 +49,9 @@ Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | pyth
 ```
 
 분석 결과 저장 전에 호출되며, 추출 결과가 있는 새 분석의 생성·상세 조회 응답에서 `result.clause_review`로 반환됩니다. 이전 분석과 특약 입력이 없는 분석은 이 필드가 없을 수 있습니다. 외부 모델 호출은 없습니다.
+
+## 다른 세대 보증금과 보증금 반환 시기
+
+`HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`에는 전입세대와 보증금 금액의 확인 방법을 구분해 안내합니다. 보증금 금액 안내의 출처는 수집한 주택임대차보호법·시행령 레코드에서 찾습니다.
+
+읽을 수 있는 특약에 새 임차인 입주·계약을 기다리거나 반환을 미루는 표현이 있으면 원본 확인을 안내하고 백문백답 근거를 붙입니다. 같은 계약서에 담보권 제한 문구가 있어도 반환 조건 확인을 우선 안내합니다. 두 기능은 검토한 레코드 ID로 공개 자료를 찾으며, 링크나 레코드가 없으면 기본 안내를 표시합니다.

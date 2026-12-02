@@ -4,10 +4,27 @@ import re
 import sys
 
 from .demo_clause_review import review_demo_clause
+from .public_evidence import DEPOSIT_RETURN_EVIDENCE, resolve_evidence
 
 SHORT_CLAUSE = "임대인은 잔금 지급일까지 임차주택에 저당권 등 담보권을 설정하지 않는다."
 COVERED_CLAUSE = "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다."
 RELATED = re.compile(r"담보|저당권|근저당")
+DEPOSIT_RETURN = re.compile(r"보증금[^.!?]*(?:반환|돌려)")
+RETURN_DEFERRAL = re.compile(
+    r"(?:새(?:로운)?|다음)(?:임차인|세입자)[^.!?]*(?:때|뒤|후)[^.!?]*(?:반환|돌려)"
+    r"|(?:반환|돌려주)[^.!?]*(?:미룰수|유예할수|연기할수)"
+    r"|(?:계약종료(?:일)?|임대차종료(?:일)?|계약만료(?:일)?)"
+    r"(?:로부터|부터|후)\d+(?:개월|일)이내"
+)
+DEFERRAL_EXCEPTION = re.compile(r"미루지않|유예하지않|연기하지않|(?:미룰|유예할|연기할)수없|관계없이|무관하게")
+
+
+def _mentions_return_deferral(text):
+    return (
+        DEPOSIT_RETURN.search(text)
+        and RETURN_DEFERRAL.search(text)
+        and not DEFERRAL_EXCEPTION.search(text)
+    )
 
 
 def _normalize(text):
@@ -59,6 +76,14 @@ def review_extracted_clause(special_terms):
                 ):
                     text = _normalize(COVERED_CLAUSE)
             clauses.append(text)
+
+    if any(_mentions_return_deferral(text) for text in clauses):
+        result = _review_required(
+            "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
+            "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
+        )
+        result["evidence"] = resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
+        return result
 
     related = [text for text in clauses if RELATED.search(text)]
     if related == [_normalize(SHORT_CLAUSE)]:

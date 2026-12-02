@@ -9,7 +9,7 @@ const STATUS: Record<ClauseReview['status'], { tag: string; tone: string }> = {
 }
 
 /**
- * 담보권 제한 특약 검토 (result.clause_review). 등급에는 쓰지 않는 안내라
+ * 특약 문구 검토 (result.clause_review). 등급에는 쓰지 않는 안내라
  * 위험 신호가 아니라 특약 구역 안에 둔다. 서버 문구(description, suggestion)를 그대로 쓴다.
  */
 export function ClauseReviewView({ review }: { review: ClauseReview }) {
@@ -29,7 +29,7 @@ export function ClauseReviewView({ review }: { review: ClauseReview }) {
   return (
     <div className="terms__block clause-review">
       <div className="clause-review__head">
-        <h3>담보권 제한 특약 검토</h3>
+        <h3>특약 문구 검토</h3>
         <span className={`tag tag--${s.tone}`}>{s.tag}</span>
       </div>
       <p>{review.description}</p>
