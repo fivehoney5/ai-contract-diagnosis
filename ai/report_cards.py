@@ -14,6 +14,7 @@ from .registry_evidence import (
     search_restriction_guides,
     search_trust_guides,
 )
+from .report_retrieval import lease_right_citations
 
 
 def build_senior_burden_card(flag, price_card):
@@ -108,6 +109,8 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         elif code == "LEASE_RIGHT_REGISTERED":
             guides = load_lease_right_guides() if lease_right_guides is None else lease_right_guides
             evidence = search_lease_right_guides(guides)
+            if lease_right_guides is None:
+                evidence.extend(lease_right_citations())
             cards.append({
                 "code": code,
                 "level": flag["level"],
