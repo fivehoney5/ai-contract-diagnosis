@@ -1,0 +1,130 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router'
+import { recheckAnalysis } from '../api'
+import { checkFiles } from '../utils/files'
+import type { RecheckComparison } from '../types/analysis'
+import { DropZone } from './DropZone'
+import { ProgressSteps } from './ProgressSteps'
+
+// backend/app/api/routes/analyses.py recheck_registry: 처음 입력값으로 다시 분석한 뒤 처음 결과와 비교
+const STEPS = [
+  '새 등기부에서 선순위 권리를 읽고 있어요',
+  '처음 입력한 주소·보증금으로 다시 계산하고 있어요',
+  '처음 분석과 비교하고 있어요',
+]
+
+/**
+ * 잔금 직전 등에 새로 뗀 등기부를 올려 처음 분석과 비교한다 (PR #49).
+ * baseId는 비교할 처음 분석 id. 재확인 결과 화면에서 다시 올려도 처음 분석과 비교한다.
+ */
+export function RecheckForm({ baseId }: { baseId: string }) {
+  const navigate = useNavigate()
+  const [registry, setRegistry] = useState<File[]>([])
+  const [contract, setContract] = useState<File[]>([])
+  const [sending, setSending] = useState(false)
+  const [finished, setFinished] = useState(false)
+  const [error, setError] = useState('')
+  const abortRef = useRef<AbortController | null>(null)
+
+  useEffect(() => () => abortRef.current?.abort(), [])
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (registry.length === 0) return setError('새로 뗀 등기부를 올려 주세요.')
+    const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
+    if (fileError) return setError(fileError)
+
+    setError('')
+    setFinished(false)
+    setSending(true)
+    const controller = new AbortController()
+    abortRef.current = controller
+    try {
+      const record = await recheckAnalysis(baseId, registry, contract, controller.signal)
+      setFinished(true)
+      window.setTimeout(() => navigate(`/analyses/${record.analysis_id}`, { state: record }), 400)
+    } catch (err) {
+      if (controller.signal.aborted) return
+      setSending(false)
+      setError(err instanceof Error ? err.message : '다시 확인하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+    }
+  }
+
+  return (
+    <section className="report__section recheck" aria-labelledby="recheck">
+      <h2 id="recheck">등기부 다시 확인하기</h2>
+      <p className="section-lede">
+        잔금 치르기 직전에 등기부를 새로 떼어 올리면 처음 분석과 비교해, 그 사이 근저당·가압류가 새로 생겼거나 선순위가
+        늘었는지 알려 드려요. 주소·보증금은 처음 입력한 값을 그대로 써요.
+      </p>
+      {sending ? (
+        <ProgressSteps
+          title="새 등기부로 다시 확인하고 있어요"
+          steps={STEPS}
+          finished={finished}
+          note="사진은 글자 인식 때문에 시간이 더 걸려요."
+        />
+      ) : (
+        <form className="recheck__form" onSubmit={submit} noValidate>
+          <DropZone
+            label="새로 뗀 등기부등본"
+            description="PDF, 스캔본 또는 사진. 여러 장이면 쪽 순서대로 함께 골라 주세요"
+            files={registry}
+            onChange={setRegistry}
+          />
+          <DropZone
+            label="임대차계약서 (선택)"
+            description="특약도 다시 보려면 함께 올려 주세요. 없으면 특약은 처음 분석 결과를 보세요"
+            files={contract}
+            onChange={setContract}
+          />
+          {error && (
+            <p className="form-error" role="alert">
+              {error}
+            </p>
+          )}
+          <div>
+            <button type="submit" className="btn btn--primary">
+              새 등기부로 비교하기
+            </button>
+          </div>
+        </form>
+      )}
+    </section>
+  )
+}
+
+/** 재확인 결과 화면 맨 위에 처음 분석과 비교한 내용을 보여 준다. 문장은 서버의 summary를 그대로 쓴다 */
+export function RecheckResult({ baseId, comparison }: { baseId: string; comparison: RecheckComparison | null | undefined }) {
+  const compared = comparison?.status === 'compared'
+  // 경고(새 권리·선순위 증가·등급 악화)면 위험 색, 바뀐 것만 있으면 주의 색, 그 밖에는 회색
+  const tone = compared && comparison.alert ? 'danger' : compared && comparison.changed ? 'caution' : 'hold'
+  const title = !comparison
+    ? '등기부 재확인 결과'
+    : !compared
+      ? '처음 분석과 비교하지 못했어요'
+      : comparison.alert
+        ? '처음 분석 뒤로 새로 생긴 권리가 있어요'
+        : comparison.changed
+          ? '처음 분석과 달라진 점이 있어요'
+          : '처음 분석과 달라진 점이 없어요'
+
+  return (
+    <section className={`notice notice--${tone} recheck-result`} aria-labelledby="recheck-result">
+      <p className="recheck-result__label">등기부 재확인</p>
+      <h2 id="recheck-result">{title}</h2>
+      {comparison && comparison.summary.length > 0 ? (
+        <ul>
+          {comparison.summary.map((s) => (
+            <li key={s}>{s}</li>
+          ))}
+        </ul>
+      ) : (
+        <p>비교 결과를 받지 못했어요. 아래 결과는 새로 올린 등기부 기준이에요.</p>
+      )}
+      <p className="recheck-result__link">
+        <Link to={`/analyses/${baseId}`}>처음 분석 결과 보기</Link>
+      </p>
+    </section>
+  )
+}
