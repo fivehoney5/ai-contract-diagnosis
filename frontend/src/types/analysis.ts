@@ -193,14 +193,26 @@ export interface ComparedFlag {
   title: string
 }
 
+/** 재확인에서 소유자가 바뀌었는지. 이름은 쓰지 않고 소유권이전 건수와 마지막 접수일만 비교한다 */
+export interface RecheckOwnership {
+  ownership_transfer_count: BeforeAfter<number | null>
+  last_ownership_date: BeforeAfter<string | null>
+  changed: boolean
+}
+
 /**
  * 등기부 재확인 비교 (backend/app/services/recheck_compare.py, PR #49).
  * compared가 아니면 changed·alert는 null이고 summary에 비교하지 못한 이유가 온다.
+ * no_baseline: 처음 분석에 읽은 등기부가 없음, failed: 새 등기부를 못 읽음,
+ * address_mismatch: 새 등기부 주소가 입력 주소와 달라 다른 집일 수 있어 비교하지 않음
  */
 export interface RecheckComparison {
-  status: 'compared' | 'no_baseline' | 'failed'
+  status: 'compared' | 'no_baseline' | 'failed' | 'address_mismatch'
   changed: boolean | null
-  /** 선순위 합계·건수가 늘었거나, 위험·주의 신호가 새로 생겼거나, 등급이 나빠졌으면 true */
+  /**
+   * 선순위 합계·건수가 늘었거나, 위험·주의 신호가 새로 생기거나 신호 건수가 늘었거나,
+   * 소유자가 바뀌었거나, 등급이 나빠졌으면 true
+   */
   alert: boolean | null
   grade: BeforeAfter<Grade | null>
   senior_amount_total?: BeforeAfter<number | null>
@@ -208,6 +220,10 @@ export interface RecheckComparison {
   senior_counts_changed?: Record<string, BeforeAfter<number>>
   flags_added?: ComparedFlag[]
   flags_removed?: ComparedFlag[]
+  /** 양쪽에 있지만 건수(value)가 늘어난 등기부 신호. 예: 가압류 1건 → 2건 */
+  flags_increased?: (ComparedFlag & BeforeAfter<number | null>)[]
+  /** 이 기능 전에 한 분석과 비교하면 없음 */
+  ownership?: RecheckOwnership
   /** 화면에 그대로 보여 줄 문장 목록 */
   summary: string[]
 }
