@@ -73,7 +73,7 @@ result["grade"]   # 안전 / 주의 / 위험 / 판단보류
 2-1. 임차할 호실이 근린생활시설 등 비주거로 확인되면(`NON_RESIDENTIAL`, `confirmed_caution_codes`) `주의`입니다. 시세·등기부·선순위가 빠져도 `판단보류`로 두지 않습니다. `판단보류`는 데이터 부족이라는 뜻이라 "근생으로 확인됨"과 헷갈리지 않게 하려는 것입니다. (팀 합의 2026-12-02)
 3. 시세 또는 등기부가 `ok`가 아니면(실패, 미제출) `판단보류`입니다.
 4. 시세·등기부가 `ok`여도 선순위 부담률을 계산하지 못하면 `판단보류`입니다. 등기부에서 선순위 금액을 못 읽으면 `senior_amount_used`가 `null`로 오기 때문입니다.
-5. 다가구 등 집합건물이 아니라서 등기부에 다른 세대 보증금이 안 나오는 경우(`HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`, "다른 세대의 선순위 보증금 확인 필요"), 사용자가 다른 세대 보증금 합계(`other_tenant_deposits`)를 넣지 않았으면 `판단보류`입니다. 넣으면 선순위에 더해 선순위 부담률을 다시 계산합니다. (예전 "최소 주의"는 팀 합의로 없앴습니다. `grade_floor`는 비어 있습니다.)
+5. 다가구 등 집합건물이 아니라서 등기부에 다른 세대 보증금이 안 나오는 경우(`HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`, "다른 세대의 선순위 보증금 확인 필요"), 사용자가 다른 세대 보증금 합계(`other_tenant_deposits`)를 넣지 않았으면 `판단보류`입니다. 넣으면 선순위에 더해 선순위 부담률을 다시 계산합니다. 신호가 없는 집(아파트·다세대 등)은 입력값을 더하지 않고 `price_card.other_tenant_deposits`도 `null`입니다. (예전 "최소 주의"는 팀 합의로 없앴습니다. `grade_floor`는 비어 있습니다.)
 6. 그 밖에는 가장 높은 level이 등급입니다. `확인필요`는 반영하지 않고, 신호가 없으면 `안전`입니다.
 
 `UNIT_PURPOSE_CHECK_NEEDED`("호실 용도 확인 필요")는 `NON_RESIDENTIAL`이 있거나 건축물대장 전유부에서 호실이 주거용으로 확인됐으면(`price.detail.building_info.unit_is_residential`) 신호 목록에서 뺍니다(`dedupe_unit_purpose`).

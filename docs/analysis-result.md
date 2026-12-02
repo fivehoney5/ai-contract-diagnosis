@@ -43,7 +43,7 @@
 | `price_card.confidence` | 시세 신뢰도. `높음`, `중간`, `낮음` |
 | `price_card.jeonse_ratio` | 보증금 / 시세 |
 | `price_card.senior_burden_ratio` | (선순위 금액 + 보증금) / 시세 |
-| `price_card.other_tenant_deposits` | 다가구 등에서 사용자가 입력한 다른 세대 보증금 합계. 넣으면 `senior_amount_used`에 더해짐. 안 넣으면 `null` |
+| `price_card.other_tenant_deposits` | 다가구 등에서 사용자가 입력한 다른 세대 보증금 합계. 다른 세대 확인 신호(`HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`)가 있을 때만 `senior_amount_used`에 더해짐. 안 넣었거나 신호가 없어 반영하지 않으면 `null` |
 | `price_card.confidence_label` | 시세 신뢰도가 `낮음`이면 `"추정 시세 기준 · 신뢰도 낮음"`, 아니면 `null`. 가격 카드에 그대로 표시 |
 | `registry_summary` | 선순위 합계 카드용 요약. 등기부를 못 읽었거나 안 냈으면 `null` |
 | `registry_summary.senior_amount_total` | 읽은 선순위 금액 합계 |
@@ -74,7 +74,7 @@
 - `위험` 신호가 하나라도 있으면 `위험`입니다.
 - 시세를 못 구했거나, 등기부를 못 읽었거나, 선순위 금액을 모르면 `판단보류`입니다.
 - 등기부를 스캔본·사진(OCR)으로 읽었을 때 취소선만 있고 말소 등기가 없는 등기는 살아 있는 것으로 계산하고 `STRIKE_WITHOUT_CANCEL_ENTRY`(확인필요)를 띄웁니다.
-- 다가구 등 집합건물이 아니면 `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`("다른 세대의 선순위 보증금 확인 필요")를 띄웁니다. 다른 세대 보증금 합계(`other_tenant_deposits`)를 모르면 `판단보류`이고, 입력하면 선순위에 더해 계산합니다.
+- 다가구 등 집합건물이 아니면 `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`("다른 세대의 선순위 보증금 확인 필요")를 띄웁니다. 다른 세대 보증금 합계(`other_tenant_deposits`)를 모르면 `판단보류`이고, 입력하면 선순위에 더해 계산합니다. 아파트·다세대처럼 신호가 없으면 다른 세대 보증금은 이 집의 선순위가 아니라서 입력해도 더하지 않습니다.
 - 등기부 사진에 표제부가 없어 입력한 주택 유형(아파트·오피스텔·연립다세대)으로 집합건물로 계산했으면 `TITLE_SECTION_CHECK_NEEDED`("등기부 표제부 확인 필요", 확인필요)를 띄웁니다. 표제부가 나온 쪽도 올리라고 안내합니다. `source`는 연립다세대면 다가구 여부(다른 세대 보증금), 아파트·오피스텔이면 대지권 등 표제부 내용을 확인하라는 문구입니다. 등급에는 반영하지 않습니다.
 - 시세 신뢰도가 `낮음`이면 가격 신호만 `주의`까지 낮추고, 가격 카드에 `confidence_label`을 붙입니다. 단, 비율이 100% 이상이면 신뢰도와 관계없이 `위험`입니다.
 - 비율 구간 판정은 반올림 전 금액(보증금, 선순위, 시세)으로 합니다. `price_card`의 비율과 신호 `value`는 소수 넷째 자리로 반올림한 표시값이라, 예를 들어 0.80001은 0.8로 보이지만 80% 초과라 `위험`입니다.

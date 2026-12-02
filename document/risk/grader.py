@@ -289,8 +289,10 @@ def _price_card(price: dict | None, registry: dict | None, other_tenant_deposits
         # analyze_price에 선순위를 안 넣었으면 등기부 값으로 채우고 선순위 부담률을 다시 계산
         card["senior_amount_used"] = int(reg_senior)
         recompute = True
-    card["other_tenant_deposits"] = other_tenant_deposits
-    if other_tenant_deposits is not None and card.get("senior_amount_used") is not None:
+    # 다가구 등(다른 세대 확인 신호)일 때만 반영. 아파트·다세대 같은 집합건물은 다른 세대 보증금이 이 집의 선순위가 아님
+    hidden = any(f.get("code") == HIDDEN_SENIOR_CLAIM_CHECK_NEEDED for f in (registry or {}).get("flags") or [])
+    card["other_tenant_deposits"] = other_tenant_deposits if hidden else None
+    if hidden and other_tenant_deposits is not None and card.get("senior_amount_used") is not None:
         # 다가구: 사용자가 입력한 다른 세대 보증금 합계를 선순위에 더한다
         card["senior_amount_used"] = int(card["senior_amount_used"]) + int(other_tenant_deposits)
         recompute = True
@@ -347,7 +349,8 @@ def build_analysis_result(
 ) -> dict:
     """부분 결과를 합쳐 팀 분석 결과 전체를 만든다. 빠진 부분은 None으로 넘기면 not_provided.
 
-    other_tenant_deposits: 다가구 등에서 사용자가 입력한 다른 세대 보증금 합계(원). 넣으면 선순위에 더한다.
+    other_tenant_deposits: 다가구 등에서 사용자가 입력한 다른 세대 보증금 합계(원). 등기부에 다른 세대 확인 신호
+        (HIDDEN_SENIOR_CLAIM_CHECK_NEEDED)가 있을 때만 선순위에 더한다. 신호가 없으면 무시하고 price_card에도 null.
     """
     st_item, st_block = special_terms_part(special_terms)
     items = [

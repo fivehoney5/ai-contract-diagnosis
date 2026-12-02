@@ -471,6 +471,14 @@ class ReviewFix2Test(unittest.TestCase):
         r = full(price=price_part(price=400_000_000), registry=reg, other_tenant_deposits=0)
         self.assertEqual(r["grade"], "안전")
 
+    def test_user_deposits_ignored_without_hidden_senior_signal(self):
+        # 아파트·다세대(신호 없음): 다른 세대 보증금은 이 집의 선순위가 아니라 더하지 않음
+        r = full(price=price_part(price=400_000_000), registry=registry_part(), other_tenant_deposits=100_000_000)
+        self.assertEqual(r["price_card"]["senior_amount_used"], 0)
+        self.assertEqual(r["price_card"]["senior_burden_ratio"], 0.5)
+        self.assertIsNone(r["price_card"]["other_tenant_deposits"])
+        self.assertEqual(r["grade"], "안전")
+
     def test_multi_household_hold_can_be_turned_off(self):
         reg = registry_part(flags=[flag("HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "확인필요")])
         cfg = RiskConfig(hold_when_hidden_senior_unknown=False)
