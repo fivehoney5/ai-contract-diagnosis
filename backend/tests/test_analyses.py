@@ -248,11 +248,22 @@ def test_other_tenant_deposits_lifts_multi_household_hold():
 
 def test_other_tenant_deposits_note_for_collective_building():
     # 집합건물(다른 세대 확인 신호 없음)은 다른 세대 보증금이 이 집 선순위가 아니라서 반영하지 않는다고 안내
-    out = _multi_household_engine(Calls(), hidden_flag=False).run(
-        AnalysisInput("가상 주소", "아파트", 200_000_000, other_tenant_deposits=100_000_000,
-                      registry_files=[b"%PDF"], contract_files=[b"%PDF"]), "c1")
+    def run(other_tenant_deposits):
+        return _multi_household_engine(Calls(), hidden_flag=False).run(
+            AnalysisInput("가상 주소", "아파트", 200_000_000, other_tenant_deposits=other_tenant_deposits,
+                          registry_files=[b"%PDF"], contract_files=[b"%PDF"]), "c1")
+
+    without = run(None)
+    out = run(100_000_000)
     assert any("반영하지 않았습니다" in n for n in out.notes)
     assert not any("더해 계산했습니다" in n for n in out.notes)
+
+    # 입력 전후로 선순위 금액·부담률·등급이 같고, 입력값은 결과에 남기지 않음
+    before, after = without.result["price_card"], out.result["price_card"]
+    for key in ("senior_amount_used", "senior_burden_ratio"):
+        assert after[key] == before[key], key
+    assert out.result["grade"] == without.result["grade"]
+    assert after["other_tenant_deposits"] is None
 
 
 def test_other_tenant_note_cases():
