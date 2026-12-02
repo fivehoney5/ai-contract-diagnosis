@@ -35,12 +35,20 @@ CACHE_TTL = 30 * 86400  # 대장은 자주 바뀌지 않아서 30일
 # 주용도 코드 앞 2자리: 01 단독주택, 02 공동주택. 오피스텔은 업무시설(14)이지만 주거용으로 본다.
 RESIDENTIAL_PURPOSE_PREFIXES = ("01", "02")
 
-FLAG_NON_RESIDENTIAL = "NON_RESIDENTIAL"  # 주용도(또는 해당 호 용도)가 주거용이 아님 (근린생활시설 등)
+# 임차할 호실이 주거용이 아님(근린생활시설 등)이 확인됨: 전유부 호 용도가 비주거이거나, 일반건물 전체가 비주거 (팀 합의 2026-12-02)
+FLAG_NON_RESIDENTIAL = "NON_RESIDENTIAL"
 FLAG_VIOLATION_BUILDING = "VIOLATION_BUILDING"  # 위반건축물 (지금 API로는 알 수 없음, 나중에 채움)
 CHECK_VIOLATION = "VIOLATION_BUILDING_CHECK_NEEDED"  # 위반건축물 여부를 사람이 확인해야 함
 CHECK_VIOLATION_MESSAGE = "위반건축물 여부 확인 필요: 정부24·세움터에서 건축물대장을 열람해 '위반건축물' 표시가 있는지 확인하세요."
-CHECK_UNIT_PURPOSE = "UNIT_PURPOSE_CHECK_NEEDED"  # 같은 호가 여러 건이고 용도가 달라 어느 호인지 사람이 확인해야 함
-CHECK_UNIT_PURPOSE_MESSAGE = "호 용도 확인 필요: 같은 호수가 여러 동에 있고 용도가 달라 판정하지 않았습니다. 계약서의 동을 넣어 다시 조회하세요."
+# 호실 용도 확인 필요: 건물에 근린생활시설 등 비주거 부분이 있는데 임차할 호실 용도를 확인하지 못함,
+# 또는 같은 호가 여러 건이고 용도가 달라 어느 호인지 사람이 확인해야 함 (등급 영향 없음)
+CHECK_UNIT_PURPOSE = "UNIT_PURPOSE_CHECK_NEEDED"
+CHECK_UNIT_PURPOSE_MESSAGE = ("호실 용도 확인 필요: 건물에 근린생활시설 등 주거용이 아닌 부분이 있거나 같은 호수의 용도가 갈려 "
+                              "계약할 호실의 용도를 확인하지 못했습니다. 건축물대장(집합건물이면 전유부)에서 계약할 호실의 용도를 확인하세요.")
+UNIT_CHECK_AMBIGUOUS_HO = "ambiguous_ho"  # 같은 호수가 여러 동에 있고 용도가 갈림
+UNIT_CHECK_UNKNOWN = "unit_unknown"  # 건물에 비주거 부분이 있는데 호실 용도를 모름 (호수 없음, 전유부에 없음, 일반건물 일부)
+NON_RESIDENTIAL_WORD = "근린생활시설"
+RESIDENTIAL_WORDS = ("주택", "다가구", "다세대", "연립", "아파트", "오피스텔")
 CHECK_MESSAGES = {CHECK_VIOLATION: CHECK_VIOLATION_MESSAGE, CHECK_UNIT_PURPOSE: CHECK_UNIT_PURPOSE_MESSAGE}
 
 _JIBUN_PARSE_RE = re.compile(r"^(산\s*)?(\d+)(?:-(\d+))?$")
@@ -62,11 +70,13 @@ class BuildingInfo:
     build_year: int | None = None
     main_purpose: str = ""  # 주용도 (예: 공동주택, 제2종근린생활시설)
     etc_purpose: str = ""  # 기타용도 (예: 다세대주택, 오피스텔)
-    is_residential: bool | None = None  # 건물 주용도 기준
+    is_residential: bool | None = None  # 건물 주용도 기준 (주건축물이 모두 주거용이면 True)
+    is_collective: bool | None = None  # 집합건축물이면 True, 일반건축물이면 False (regstrGbCd 2 / 1), 모르면 None
     unit_dong: str = ""
     unit_ho: str = ""
     unit_purpose: str = ""  # 해당 호 전유부 용도
     unit_is_residential: bool | None = None
+    unit_check_reason: str = ""  # UNIT_PURPOSE_CHECK_NEEDED를 낸 이유 (UNIT_CHECK_AMBIGUOUS_HO / UNIT_CHECK_UNKNOWN)
     violation_building: bool | None = None  # None = 알 수 없음 (API에서 제공하지 않음)
     flags: list[str] = field(default_factory=list)
     checks_needed: list[str] = field(default_factory=lambda: [CHECK_VIOLATION])  # 사람이 확인해야 할 항목
@@ -215,10 +225,16 @@ def fetch_building_info(
 
     info.main_purpose = _t(first, "mainPurpsCdNm")
     info.etc_purpose = _t(first, "etcPurps")
+    kinds = {_t(t, "regstrGbCd") for t in main} - {""}
+    info.is_collective = True if kinds == {"2"} else False if kinds == {"1"} else None
     residential = [is_residential_purpose(_t(t, "mainPurpsCd"), _t(t, "mainPurpsCdNm"), _t(t, "etcPurps")) for t in main]
     info.is_residential = all(residential)
+    # 건물 어딘가에 비주거 부분이 있음: 주용도가 비주거인 동이 있거나, 기타용도에 근린생활시설이 섞여 있음
+    has_non_residential_part = not info.is_residential or any(NON_RESIDENTIAL_WORD in _t(t, "etcPurps") for t in main)
+    # 일반건물 전체가 비주거: 호실 구분이 없으니 임차할 부분도 비주거로 본다 (기타용도에 주택이 섞이면 아님)
+    whole_non_residential = (info.is_collective is False and not any(residential)
+                             and not any(w in _t(t, "etcPurps") for t in main for w in RESIDENTIAL_WORDS))
     if not info.is_residential:
-        info.flags.append(FLAG_NON_RESIDENTIAL)
         names = sorted({_t(t, "mainPurpsCdNm") for t in main})
         info.notes.append(f"건물 주용도가 주거용이 아닙니다: {', '.join(names)}")
 
@@ -237,6 +253,7 @@ def fetch_building_info(
             # 같은 호수가 여러 건(보통 동이 다름)이고 주거용 여부가 갈리면 첫 결과로 정하지 않는다
             dongs = sorted({_t(u, "dongNm") or "(동 없음)" for u in units})
             info.checks_needed.append(CHECK_UNIT_PURPOSE)
+            info.unit_check_reason = UNIT_CHECK_AMBIGUOUS_HO
             info.notes.append(
                 f"{ho_nm}호가 {len(units)}건({', '.join(dongs)})이고 용도가 달라 호 용도를 판정하지 않았습니다 "
                 "(dong_nm에 계약서의 동을 넣어 주세요)."
@@ -245,9 +262,21 @@ def fetch_building_info(
             u, res = judged[0]  # 후보가 여러 건이어도 주거용 여부가 모두 같으면 그대로 판정
             info.unit_purpose = _t(u, "mainPurpsCdNm") or _t(u, "etcPurps")
             info.unit_is_residential = res
-            if not info.unit_is_residential and FLAG_NON_RESIDENTIAL not in info.flags:
+            if not info.unit_is_residential:
                 info.flags.append(FLAG_NON_RESIDENTIAL)
                 info.notes.append(f"{ho_nm}호의 전유부 용도가 주거용이 아닙니다: {info.unit_purpose}")
         else:
             info.notes.append(f"전유부에서 {dong_nm + ' ' if dong_nm else ''}{ho_nm}호를 찾지 못했습니다.")
+
+    # 호실 용도를 확인하지 못했을 때 (팀 합의 2026-12-02)
+    #   - 일반건물 전체가 비주거면 NON_RESIDENTIAL (주의)
+    #   - 건물에 비주거 부분이 있으면 UNIT_PURPOSE_CHECK_NEEDED (확인필요, 등급 영향 없음)
+    if info.unit_is_residential is None and CHECK_UNIT_PURPOSE not in info.checks_needed and has_non_residential_part:
+        if whole_non_residential:
+            info.flags.append(FLAG_NON_RESIDENTIAL)
+            info.notes.append("일반건축물이고 주건축물 용도가 모두 주거용이 아니어서 임차할 부분도 주거용이 아닌 것으로 봤습니다.")
+        else:
+            info.checks_needed.append(CHECK_UNIT_PURPOSE)
+            info.unit_check_reason = UNIT_CHECK_UNKNOWN
+            info.notes.append("건물에 근린생활시설 등 주거용이 아닌 부분이 있는데 계약할 호실의 용도를 확인하지 못했습니다.")
     return info

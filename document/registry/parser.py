@@ -285,6 +285,11 @@ def build_entries(rows: list[Row], *, trust_strike: bool = True) -> list[Entry]:
     return entries
 
 
+# 표제부 건물내역에서 찾는 용도 낱말 (공백을 뺀 글자로 비교)
+NON_RESIDENTIAL_WORD = "근린생활시설"
+RESIDENTIAL_WORDS = ("주택", "다가구", "다세대", "연립", "아파트", "오피스텔")
+
+
 def parse_title(rows: list[Row], header_text: str = "") -> dict:
     """표제부에서 주소, 전유 면적, 구조, 대지권 여부를 꺼낸다 (말소되지 않은 가장 마지막 행 기준)."""
 
@@ -332,6 +337,8 @@ def parse_title(rows: list[Row], header_text: str = "") -> dict:
 
     all_title_text = " ".join(norm(" ".join(r.raw_cells)) for r in rows if r.section == "title")
     separate_land = "별도등기있음" in all_title_text
+    building_detail = norm(building.cells.get("detail", "")) if building is not None else ""
+    unit_detail = norm(unit.cells.get("detail", "")) if unit is not None else ""
     return {
         "address": address,
         "road_address": road_address,
@@ -343,6 +350,13 @@ def parse_title(rows: list[Row], header_text: str = "") -> dict:
         "separate_land_registration": separate_land,
         "has_title_section": has_title,
         "has_unit_section": unit is not None,
+        # 건물내역에 적힌 용도 (근린생활시설 안내, 팀 합의 2026-12-02). 1동 건물 / 전유부분 건물 따로
+        "building_use": {
+            "neighborhood_facility": NON_RESIDENTIAL_WORD in building_detail,
+            "residential": any(w in building_detail for w in RESIDENTIAL_WORDS),
+            "unit_neighborhood_facility": NON_RESIDENTIAL_WORD in unit_detail,
+            "unit_residential": any(w in unit_detail for w in RESIDENTIAL_WORDS),
+        },
     }
 
 

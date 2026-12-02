@@ -13,6 +13,8 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 from document.price.building_register import (  # noqa: E402
     CHECK_UNIT_PURPOSE,
     FLAG_NON_RESIDENTIAL,
+    UNIT_CHECK_AMBIGUOUS_HO,
+    UNIT_CHECK_UNKNOWN,
     BuildingInfo,
     BuildingRegisterError,
     fetch_building_info,
@@ -24,9 +26,9 @@ from document.price.estimator import BUILD_YEAR_UNKNOWN, NO_BUILDING_TRADES, est
 from document.price.rtms_client import Trade  # noqa: E402
 
 
-def title(dong="", use_apr="20150518", purps_cd="02000", purps="공동주택", etc="다세대주택", main_atch="0"):
+def title(dong="", use_apr="20150518", purps_cd="02000", purps="공동주택", etc="다세대주택", main_atch="0", regstr=""):
     return (
-        f"<item><platPlc>서울특별시 강서구 화곡동 355-14번지</platPlc><bldNm>위하우스</bldNm>"
+        f"<item><platPlc>서울특별시 강서구 화곡동 355-14번지</platPlc><bldNm>위하우스</bldNm><regstrGbCd>{regstr}</regstrGbCd>"
         f"<dongNm>{dong}</dongNm><mainAtchGbCd>{main_atch}</mainAtchGbCd><useAprDay>{use_apr}</useAprDay>"
         f"<mainPurpsCd>{purps_cd}</mainPurpsCd><mainPurpsCdNm>{purps}</mainPurpsCdNm><etcPurps>{etc}</etcPurps></item>"
     )
@@ -105,10 +107,62 @@ class FetchTests(unittest.TestCase):
         info = fetch_building_info("1150010300", "355-14", dong_nm="A동", service_key="k", session=s)
         self.assertEqual(info.build_year, 2015)
 
-    def test_non_residential_building_flag(self):
-        s = FakeSession({"getBrTitleInfo": resp([title(purps_cd="04000", purps="제2종근린생활시설", etc="사무소")])})
+    def test_general_building_all_non_residential_is_flag(self):
+        # 일반건물 전체가 근린생활시설이면 호실 구분이 없으니 임차할 부분도 근생으로 본다 (팀 합의 2026-12-02)
+        s = FakeSession({"getBrTitleInfo": resp([title(purps_cd="04000", purps="제2종근린생활시설", etc="사무소", regstr="1")])})
         info = fetch_building_info("1150010300", "355-14", service_key="k", session=s)
+        self.assertIs(info.is_collective, False)
         self.assertEqual(info.flags, [FLAG_NON_RESIDENTIAL])
+        self.assertNotIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+
+    def test_collective_non_residential_without_ho_needs_unit_check(self):
+        # 집합건물은 호실마다 용도가 다를 수 있어 호수 없이는 판정하지 않고 전유부 확인 안내
+        s = FakeSession({"getBrTitleInfo": resp([title(purps_cd="04000", purps="제2종근린생활시설", etc="사무소", regstr="2")])})
+        info = fetch_building_info("1150010300", "355-14", service_key="k", session=s)
+        self.assertIs(info.is_collective, True)
+        self.assertEqual(info.flags, [])
+        self.assertIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+        self.assertEqual(info.unit_check_reason, UNIT_CHECK_UNKNOWN)
+
+    def test_general_building_mixed_with_house_needs_unit_check(self):
+        # 상가주택: 주용도는 근생이지만 기타용도에 주택이 있으면 임차할 부분 용도를 모름
+        s = FakeSession({"getBrTitleInfo": resp([title(purps_cd="04000", purps="제2종근린생활시설",
+                                                       etc="제2종근린생활시설, 다가구주택", regstr="1")])})
+        info = fetch_building_info("1150010300", "355-14", service_key="k", session=s)
+        self.assertEqual(info.flags, [])
+        self.assertIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+
+    def test_residential_building_with_neighborhood_part_needs_unit_check(self):
+        s = FakeSession({"getBrTitleInfo": resp([title(etc="다세대주택, 근린생활시설", regstr="2")])})
+        info = fetch_building_info("1150010300", "355-14", service_key="k", session=s)
+        self.assertTrue(info.is_residential)
+        self.assertEqual(info.flags, [])
+        self.assertIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+
+    def test_residential_unit_in_mixed_building_has_no_signal(self):
+        s = FakeSession({
+            "getBrTitleInfo": resp([title(etc="다세대주택, 근린생활시설", regstr="2")]),
+            "getBrExposPubuseAreaInfo": resp([unit("301", "02000", "다세대주택")]),
+        })
+        info = fetch_building_info("1150010300", "355-14", ho_nm="301", service_key="k", session=s)
+        self.assertTrue(info.unit_is_residential)
+        self.assertEqual(info.flags, [])
+        self.assertNotIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+
+    def test_residential_unit_in_non_residential_building_has_no_signal(self):
+        s = FakeSession({
+            "getBrTitleInfo": resp([title(purps_cd="04000", purps="제2종근린생활시설", etc="근린생활시설", regstr="2")]),
+            "getBrExposPubuseAreaInfo": resp([unit("501", "02000", "다세대주택")]),
+        })
+        info = fetch_building_info("1150010300", "355-14", ho_nm="501", service_key="k", session=s)
+        self.assertEqual(info.flags, [])
+        self.assertNotIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+
+    def test_plain_residential_building_has_no_unit_check(self):
+        s = FakeSession({"getBrTitleInfo": resp([title(regstr="2")])})
+        info = fetch_building_info("1150010300", "355-14", service_key="k", session=s)
+        self.assertEqual(info.flags, [])
+        self.assertNotIn(CHECK_UNIT_PURPOSE, info.checks_needed)
 
     def test_unit_purpose_flag(self):
         s = FakeSession({
@@ -132,6 +186,7 @@ class FetchTests(unittest.TestCase):
         self.assertIsNone(info.unit_is_residential)
         self.assertEqual(info.flags, [])  # 첫 결과로 판정하지 않음
         self.assertIn(CHECK_UNIT_PURPOSE, info.checks_needed)
+        self.assertEqual(info.unit_check_reason, UNIT_CHECK_AMBIGUOUS_HO)
         self.assertTrue(any("A동, B동" in n for n in info.notes))
 
     def test_same_ho_in_two_dongs_with_same_purpose_is_judged(self):

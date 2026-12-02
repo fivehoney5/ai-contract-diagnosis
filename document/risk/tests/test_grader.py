@@ -566,5 +566,50 @@ class TeamDecisionTest(unittest.TestCase):
         self.assertIsNone(full(registry=registry_part(failed=True))["registry_summary"])
 
 
+
+class NeighborhoodFacilityTest(unittest.TestCase):
+    """근린생활시설 안내 (팀 합의 2026-12-02)."""
+
+    NR = "NON_RESIDENTIAL"
+    UP = "UNIT_PURPOSE_CHECK_NEEDED"
+
+    def test_non_residential_is_at_least_caution(self):
+        r = full(price=price_part(flags=[VIOLATION, flag(self.NR, "주의")]), registry=registry_part(senior=0))
+        self.assertEqual(r["grade"], "주의")
+
+    def test_non_residential_is_not_hold_when_data_missing(self):
+        # 시세를 못 구해도(판단보류 조건) 근생으로 확인되면 주의 (판단보류는 데이터 부족 뜻)
+        r = full(price=None, registry=registry_part(senior=0, flags=[flag(self.NR, "주의")]))
+        self.assertEqual(r["data_status"]["items"][0]["status"], "not_provided")
+        self.assertEqual(r["grade"], "주의")
+
+    def test_danger_stays_danger(self):
+        r = full(registry=registry_part(senior=0, flags=[flag(self.NR, "주의"), flag("OWNERSHIP_RESTRICTED", "위험")]))
+        self.assertEqual(r["grade"], "위험")
+
+    def test_address_mismatch_still_holds(self):
+        flags = [flag(self.NR, "주의"), flag("REGISTRY_ADDRESS_MISMATCH", "확인필요")]
+        items = [{"part": "price", "status": "ok"}, {"part": "registry", "status": "ok"}]
+        self.assertEqual(decide_grade(flags, items, price_card={"senior_burden_ratio": 0.4}), "판단보류")
+
+    def test_unit_check_does_not_change_grade(self):
+        r = full(registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        self.assertEqual(r["grade"], "안전")
+        self.assertIn(self.UP, [f["code"] for f in r["flags"]])
+
+    def test_unit_check_dropped_when_confirmed(self):
+        r = full(price=price_part(flags=[VIOLATION, flag(self.NR, "주의")]),
+                 registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        codes = [f["code"] for f in r["flags"]]
+        self.assertIn(self.NR, codes)
+        self.assertNotIn(self.UP, codes)
+
+    def test_unit_check_dropped_when_register_says_unit_residential(self):
+        price = price_part()
+        price["detail"] = {"building_info": {"unit_is_residential": True}}
+        r = full(price=price, registry=registry_part(senior=0, flags=[flag(self.UP, "확인필요")]))
+        self.assertNotIn(self.UP, [f["code"] for f in r["flags"]])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -29,6 +29,8 @@ REGISTRY_ADDRESS_MISMATCH = "REGISTRY_ADDRESS_MISMATCH"
 PRICE_INFLATION_SUSPECTED = "PRICE_INFLATION_SUSPECTED"
 HIDDEN_SENIOR_CLAIM_CHECK_NEEDED = "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"
 SPECIAL_TERMS_CHECK_NEEDED = "SPECIAL_TERMS_CHECK_NEEDED"
+NON_RESIDENTIAL = "NON_RESIDENTIAL"  # 임차할 호실이 근린생활시설 등 비주거로 확인됨 (HUG 반환보증 대상 아님)
+UNIT_PURPOSE_CHECK_NEEDED = "UNIT_PURPOSE_CHECK_NEEDED"  # 호실 용도 확인 필요 (등급 영향 없음)
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,10 @@ class RiskConfig:
 
     # 등급 하한: 이 신호가 있으면 등급이 안전이어도 이 등급까지 올린다. 지금은 비어 있음 (예전 다가구 최소 주의)
     grade_floor: dict = field(default_factory=dict)
+
+    # 이 신호가 있으면 위험 신호가 없을 때 등급을 주의로 둔다. 데이터가 빠져도 판단보류로 두지 않는다
+    # (판단보류는 데이터 부족 뜻이라 "근린생활시설로 확인됨"과 헷갈리지 않게, 팀 합의 2026-12-02)
+    confirmed_caution_codes: frozenset = field(default_factory=lambda: frozenset({NON_RESIDENTIAL}))
 
 
 DEFAULT_CONFIG = RiskConfig()

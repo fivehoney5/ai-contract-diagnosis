@@ -207,7 +207,30 @@ class OtherTests(unittest.TestCase):
             return BuildingInfo("11500", "10300", jibun, True, build_year=2016, flags=["NON_RESIDENTIAL"])
 
         r = run(OK_TRADES, building_fetcher=reg)
-        self.assertIn("NON_RESIDENTIAL", [f["code"] for f in r["flags"]])
+        flag = next(f for f in r["flags"] if f["code"] == "NON_RESIDENTIAL")
+        self.assertEqual(flag["level"], "주의")
+        self.assertTrue(flag["source"].startswith("HUG 전세보증금반환보증 대상에서 제외되는 용도예요"))
+
+    def test_non_residential_unit_source_names_unit_purpose(self):
+        def reg(bjdong_cd, jibun, **kw):
+            return BuildingInfo("11500", "10300", jibun, True, build_year=2016, flags=["NON_RESIDENTIAL"],
+                                unit_ho="101", unit_purpose="소매점", unit_is_residential=False)
+
+        r = run(OK_TRADES, building_fetcher=reg)
+        flag = next(f for f in r["flags"] if f["code"] == "NON_RESIDENTIAL")
+        self.assertIn("전유부 101호 용도: 소매점", flag["source"])
+
+    def test_unit_purpose_source_for_collective_building(self):
+        def reg(bjdong_cd, jibun, **kw):
+            info = BuildingInfo("11500", "10300", jibun, True, build_year=2016, is_collective=True,
+                                unit_check_reason="unit_unknown")
+            info.checks_needed.append("UNIT_PURPOSE_CHECK_NEEDED")
+            return info
+
+        r = run(OK_TRADES, building_fetcher=reg)
+        flag = next(f for f in r["flags"] if f["code"] == "UNIT_PURPOSE_CHECK_NEEDED")
+        self.assertTrue(flag["source"].startswith("호실 용도 확인 필요."))
+        self.assertIn("집합건물 전유부", flag["source"])
 
     def test_unit_purpose_check_flag(self):
         def reg(bjdong_cd, jibun, **kw):
@@ -219,7 +242,7 @@ class OtherTests(unittest.TestCase):
         codes = {f["code"]: f["level"] for f in r["flags"]}
         self.assertEqual(codes["UNIT_PURPOSE_CHECK_NEEDED"], "확인필요")
         self.assertIn("VIOLATION_BUILDING_CHECK_NEEDED", codes)
-        self.assertTrue(r["detail"]["check_messages"][1].startswith("호 용도 확인 필요"))
+        self.assertTrue(r["detail"]["check_messages"][1].startswith("호실 용도 확인 필요"))
 
     def test_address_key(self):
         self.assertEqual(make_address_key("1150010300", "355-14"), "1150010300-0355-0014")

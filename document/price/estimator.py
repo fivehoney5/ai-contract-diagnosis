@@ -584,7 +584,8 @@ def estimate_price(
     trades를 넘기면 API를 호출하지 않고 그 목록을 쓴다 (테스트용).
     bjdong_cd(10자리 법정동코드, 예: '1150010300')를 넣으면 건축물대장도 조회해서
       - build_year가 없을 때 사용승인 연도로 채우고
-      - 주용도가 주거용이 아니면 building_flags에 NON_RESIDENTIAL을 남긴다.
+      - 임차할 호실(전유부)이나 일반건물 전체가 주거용이 아니면 building_flags에 NON_RESIDENTIAL을 남긴다.
+        건물에 비주거 부분이 있는데 호실 용도를 모르면 checks_needed에 UNIT_PURPOSE_CHECK_NEEDED를 남긴다.
       지번은 jibun → building이 지번이면 그것 → 같은 건물 거래의 지번(하나일 때) 순으로 쓴다.
       dong_nm·ho_nm(예: 'A동', '401')을 넣으면 그 호의 전유부 용도도 확인한다.
     kwargs는 estimate_from_trades의 옵션
