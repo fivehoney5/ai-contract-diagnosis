@@ -187,8 +187,9 @@ def test_engine_adds_report_before_persistence():
     assert "74.67%" in result["report_cards"][0]["description"]
 
 
-def _multi_household_engine(calls: Calls) -> AnalysisEngine:
-    """실제 등급 모듈 + 다가구 등기부(다른 세대 보증금 확인 신호)를 돌려주는 가짜 시세·등기부."""
+def _multi_household_engine(calls: Calls, *, hidden_flag: bool = True) -> AnalysisEngine:
+    """실제 등급 모듈 + 다가구 등기부(다른 세대 보증금 확인 신호)를 돌려주는 가짜 시세·등기부.
+    hidden_flag=False면 집합건물(신호 없음) 등기부."""
     real = AnalysisEngine.from_document_modules()
     hidden = {"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "level": "확인필요", "value": None, "threshold": None,
               "source": "테스트"}
@@ -198,7 +199,7 @@ def _multi_household_engine(calls: Calls) -> AnalysisEngine:
         "senior_amount_used": 0,
         "registry_card": {"senior_amount_total": 0, "senior_amount_complete": True, "senior_amount_missing_count": 0,
                           "counts": {}},
-        "flags": [hidden],
+        "flags": [hidden] if hidden_flag else [],
         "detail": None,
     }
 
@@ -245,11 +246,29 @@ def test_other_tenant_deposits_lifts_multi_household_hold():
     assert any("100,000,000원" in n for n in known.notes)
 
 
+def test_other_tenant_deposits_note_for_collective_building():
+    # 집합건물(다른 세대 확인 신호 없음)은 다른 세대 보증금이 이 집 선순위가 아니라서 반영하지 않는다고 안내
+    out = _multi_household_engine(Calls(), hidden_flag=False).run(
+        AnalysisInput("가상 주소", "아파트", 200_000_000, other_tenant_deposits=100_000_000,
+                      registry_files=[b"%PDF"], contract_files=[b"%PDF"]), "c1")
+    assert any("반영하지 않았습니다" in n for n in out.notes)
+    assert not any("더해 계산했습니다" in n for n in out.notes)
+
+
+def test_other_tenant_note_cases():
+    from app.services.analysis_engine import _other_tenant_note
+
+    hidden = {"flags": [{"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"}]}
+    assert "더해 계산했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": 1}}, 1)
+    assert "넣지 못했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": None}}, 1)
+    assert "반영하지 않았습니다" in _other_tenant_note({"flags": [], "price_card": {"senior_amount_used": 1}}, 1)
+
+
 def test_engine_passes_other_tenant_deposits():
     calls = Calls()
     out = fake_engine(calls).run(AnalysisInput("주소", "아파트", 1, other_tenant_deposits=5), "id7")
     assert calls.result_kwargs["other_tenant_deposits"] == 5
-    assert any("넣지 못했습니다" in n for n in out.notes)  # 선순위 금액을 모르면 더할 수 없음
+    assert any("반영하지 않았습니다" in n for n in out.notes)  # 다른 세대 확인 신호가 없음
 
     calls = Calls()
     fake_engine(calls).run(AnalysisInput("주소", "아파트", 1), "id8")
