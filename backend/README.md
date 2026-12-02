@@ -59,7 +59,7 @@ uvicorn app.main:app --reload
 | `deposit` | O | 보증금(원) |
 | `area_m2` |  | 전용면적(㎡). 없으면 등기부 전용면적을 씀 |
 | `dong_nm`, `ho_nm` |  | 주소에 동·호가 없을 때 |
-| `other_tenant_deposits` |  | 다가구 등 같은 건물 다른 세대 보증금 합계(원, 0 이상). 비우면 모름 → 다가구면 `판단보류`, `0`이면 없음 |
+| `other_tenant_deposits` |  | 다른 세대의 선순위 보증금 합계(원, 0 이상). 확인 결과 없으면 `0`, 모르면 비움(→ `판단보류`). 등기부 분석에 `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`가 있을 때만 계산에 쓰고, 일반 아파트 등에서는 값이 와도 무시함 |
 | `registry_file` |  | 등기사항전부증명서 PDF, 스캔본 또는 사진. 여러 장 가능(쪽 순서대로) |
 | `contract_files` |  | 계약서 PDF 또는 사진. 여러 장 가능(쪽 순서대로) |
 

@@ -56,7 +56,7 @@ export function UploadPage() {
     if (!depositValid) return setError('보증금을 만 원 단위 숫자로 입력해 주세요. 예: 2억 원이면 20000')
     const areaNum = area.trim() === '' ? undefined : Number(area)
     if (areaNum !== undefined && !(areaNum > 0)) return setError('전용면적은 0보다 큰 숫자로 입력해 주세요.')
-    if (!otherValid) return setError('다른 세대 보증금 합계는 만 원 단위 숫자로 입력해 주세요. 없으면 0, 모르면 비워 두세요.')
+    if (!otherValid) return setError('다른 세대의 선순위 보증금 합계는 만 원 단위 숫자로 입력해 주세요. 확인 결과 없으면 0, 모르면 비워 두세요.')
     const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
     if (fileError) return setError(fileError)
 
@@ -222,7 +222,7 @@ export function UploadPage() {
 
         <div className="field">
           <label htmlFor="other-deposits">
-            다른 세대 보증금 합계 (만 원) <span className="field__badge">선택</span>
+            다른 세대의 선순위 보증금 합계(선택)
           </label>
           <input
             id="other-deposits"
@@ -234,9 +234,9 @@ export function UploadPage() {
             onChange={(e) => setOtherMan(e.target.value)}
           />
           <p className="field__help">
-            {otherWon !== undefined && otherValid && otherWon > 0
-              ? `${formatKRW(Math.round(otherWon))}을 선순위에 더해 계산해요.`
-              : '다가구처럼 한 건물에 여러 세대가 사는 집이면, 나보다 먼저 들어온 세대의 보증금 합계를 적어 주세요. 확정일자 부여현황·전입세대 열람으로 확인할 수 있어요. 없으면 0, 모르면 비워 두세요 (다가구면 등급이 「판단보류」로 나와요).'}
+            {otherWon !== undefined && otherValid && otherWon > 0 ? `${formatKRW(Math.round(otherWon))}. ` : '만 원 단위. '}
+            확인 결과 없으면 0, 모르면 비워 두세요. 다가구처럼 다른 세대의 선순위 보증금을 확인해야 하는 집에서만 계산에
+            반영해요.
           </p>
         </div>
 

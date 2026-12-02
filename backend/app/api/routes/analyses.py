@@ -46,7 +46,8 @@ def create_analysis(
     ho_nm: Annotated[str | None, Form(description="호. 주소에 없을 때만")] = None,
     other_tenant_deposits: Annotated[
         int | None,
-        Form(ge=0, description="다가구 등 같은 건물 다른 세대 보증금 합계(원). 모르면 비움, 없으면 0"),
+        Form(ge=0, description="다른 세대의 선순위 보증금 합계(원). 확인 결과 없으면 0, 모르면 비움. "
+             "등기부에 다른 세대 선순위 보증금 확인 신호가 있을 때만 계산에 씀"),
     ] = None,
     registry_file: Annotated[
         list[UploadFile] | None, File(description="등기사항전부증명서 PDF, 스캔본 또는 사진(여러 장 가능, 쪽 순서대로)")

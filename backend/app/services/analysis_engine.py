@@ -12,6 +12,10 @@ from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
+# 등기부 모듈이 "다른 세대의 선순위 보증금 확인 필요"라고 알린 분석에서만 사용자가 입력한 합계를 계산에 쓴다.
+# 일반 아파트 등에 값이 들어와도 선순위 부담률과 등급이 바뀌지 않게 하기 위함 (12/2 논의)
+HIDDEN_SENIOR_FLAG = "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"
+
 
 @dataclass
 class AnalysisInput:
@@ -102,6 +106,11 @@ class AnalysisEngine:
             else:
                 notes.append("전용면적을 알 수 없어 시세를 계산하지 않았습니다. 면적을 입력하거나 등기부를 올려 주세요.")
 
+        other_tenant_deposits = data.other_tenant_deposits
+        if other_tenant_deposits is not None and not _needs_other_tenant_deposits(registry):
+            other_tenant_deposits = None
+            notes.append("다른 세대의 선순위 보증금을 확인할 필요가 없는 집이라 입력한 합계는 계산에 쓰지 않았습니다.")
+
         special_terms: dict | None = None
         if data.contract_files:
             special_terms = self.analyze_contract(_one_or_list(data.contract_files))
@@ -112,11 +121,16 @@ class AnalysisEngine:
             registry=registry,
             special_terms=special_terms,
             analysis_id=analysis_id,
-            other_tenant_deposits=data.other_tenant_deposits,
+            other_tenant_deposits=other_tenant_deposits,
         )
         if self.enrich_report is not None:
             result = self.enrich_report(result)
         return AnalysisOutput(result=result, notes=notes)
+
+
+def _needs_other_tenant_deposits(registry: dict | None) -> bool:
+    """등기부 분석에 다른 세대 선순위 보증금 확인 신호가 있을 때만 True."""
+    return any(f.get("code") == HIDDEN_SENIOR_FLAG for f in (registry or {}).get("flags") or [])
 
 
 def _one_or_list(files: list[bytes]) -> Any:

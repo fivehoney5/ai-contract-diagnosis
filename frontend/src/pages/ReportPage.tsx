@@ -133,7 +133,7 @@ function Report({ record }: { record: AnalysisRecord }) {
                 {r.flags.some((f) => f.code === 'HIDDEN_SENIOR_CLAIM_CHECK_NEEDED') && (
                   <li>
                     <strong>선순위</strong>: 다가구 등은 다른 세대 보증금을 알아야 선순위 부담률을 계산할 수 있어요. 새
-                    분석에서 「다른 세대 보증금 합계」를 입력하면 다시 계산해요.
+                    분석에서 「다른 세대의 선순위 보증금 합계」를 입력하면 다시 계산해요.
                   </li>
                 )}
                 {missing.length === 0 && card?.senior_burden_ratio === null && (
