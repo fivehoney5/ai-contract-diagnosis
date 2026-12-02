@@ -13,7 +13,8 @@ from app.services.recheck_compare import compare_results
 from tests.test_analyses import Calls, fake_engine
 
 
-def result(grade, *, senior=148_000_000, counts=None, flags=(), registry="ok", ratio=0.75):
+def result(grade, *, senior=148_000_000, counts=None, flags=(), registry="ok", ratio=0.75, transfers=1,
+           last_owner="2017-05-10"):
     return {
         "grade": grade,
         "data_status": {"items": [{"part": "price", "status": "ok"}, {"part": "registry", "status": registry}]},
@@ -21,8 +22,10 @@ def result(grade, *, senior=148_000_000, counts=None, flags=(), registry="ok", r
         "registry_summary": None if registry != "ok" else {
             "senior_amount_total": senior,
             "senior_counts": counts or {"mortgage": 1, "hypothec": 0, "jeonse_right": 1, "lease_right": 0},
+            "ownership_transfer_count": transfers,
+            "last_ownership_date": last_owner,
         },
-        "flags": [{"code": c, "level": lv} for c, lv in flags],
+        "flags": [{"code": f[0], "level": f[1], "value": f[2] if len(f) > 2 else None} for f in flags],
     }
 
 
@@ -61,6 +64,41 @@ def test_cancelled_mortgage_is_change_without_alert():
     c = compare_results(BEFORE, after)
     assert c["changed"] is True and c["alert"] is False
     assert c["senior_counts_changed"] == {"mortgage": {"before": 1, "after": 0}}
+
+
+def test_same_flag_with_more_count_raises_alert():
+    # 가압류가 이미 1건 있던 집에 1건이 더 생김: 신호 코드는 같아도 건수가 늘면 경고 (준석님 리뷰)
+    before = result("위험", flags=[("OWNERSHIP_RESTRICTED", "위험", 1)])
+    after = result("위험", flags=[("OWNERSHIP_RESTRICTED", "위험", 2)])
+    c = compare_results(before, after)
+    assert c["changed"] is True and c["alert"] is True and c["flags_added"] == []
+    assert c["flags_increased"] == [{"code": "OWNERSHIP_RESTRICTED", "level": "위험",
+                                     "title": "압류·가압류·가처분·경매개시결정", "before": 1, "after": 2}]
+    assert "늘어난 신호: 압류·가압류·가처분·경매개시결정 1건 → 2건" in c["summary"]
+    fewer = compare_results(after, before)  # 줄어든 것은 경고 아님
+    assert fewer["flags_increased"] == [] and fewer["alert"] is False
+
+
+def test_owner_change_raises_alert():
+    # 잔금 직전 임대인 변경 (HUG 사례 04-1). 이름 없이 소유권이전 건수·마지막 날짜로 비교
+    c = compare_results(BEFORE, result("주의", flags=[("JEONSE_RIGHT_EXISTS", "주의"), ("REGISTRY_OUTDATED", "주의")],
+                                        transfers=2, last_owner="2026-12-01"))
+    assert c["changed"] is True and c["alert"] is True and c["ownership"]["changed"] is True
+    assert c["ownership"]["ownership_transfer_count"] == {"before": 1, "after": 2}
+    assert c["summary"][0].startswith("소유자가 바뀌었어요 (마지막 소유권 접수일 2017-05-10 → 2026-12-01)")
+
+    old = {**BEFORE, "registry_summary": {k: v for k, v in BEFORE["registry_summary"].items()
+                                          if k not in ("ownership_transfer_count", "last_ownership_date")}}
+    assert compare_results(old, BEFORE)["ownership"]["changed"] is False  # 예전 결과(칸 없음)는 바뀐 것으로 안 봄
+
+
+def test_address_mismatch_stops_comparison():
+    other = result("판단보류", flags=[("REGISTRY_ADDRESS_MISMATCH", "확인필요")], senior=900_000_000)
+    c = compare_results(BEFORE, other)
+    assert c["status"] == "address_mismatch" and c["changed"] is None
+    assert "다른 집 등기부일 수 있어" in c["summary"][0]
+    both = result("판단보류", flags=[("REGISTRY_ADDRESS_MISMATCH", "확인필요")])
+    assert compare_results(both, both)["status"] == "compared"  # 처음부터 달랐으면 평소처럼 비교
 
 
 def test_missing_baseline_or_unreadable_new_registry():

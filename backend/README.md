@@ -79,7 +79,7 @@ uvicorn app.main:app --reload
 
 ### 등기부 재확인
 
-잔금 직전 등에 등기부를 새로 떼어 처음 분석과 비교합니다. 계약 뒤에 근저당·가압류가 새로 생기거나 선순위가 늘었는지 알려 줍니다. 등기부 원본이나 권리 목록은 따로 저장하지 않고, 이미 저장된 두 분석 결과(등급, 선순위 요약, 위험 신호)만 비교합니다.
+잔금 직전 등에 등기부를 새로 떼어 처음 분석과 비교합니다. 계약 뒤에 근저당·가압류가 새로 생기거나 선순위가 늘었는지 알려 줍니다. 등기부 원본이나 권리 목록은 따로 저장하지 않고, 이미 저장된 두 분석 결과(등급, 선순위 요약, 위험 신호, 소유권이전 건수·날짜)만 비교합니다.
 
 `POST /api/analyses/{analysis_id}/recheck` (multipart/form-data)
 
@@ -94,12 +94,14 @@ uvicorn app.main:app --reload
 
 | `comparison` 칸 | 설명 |
 | --- | --- |
-| `status` | `compared`, `no_baseline`(처음 분석에 읽은 등기부가 없음), `failed`(새 등기부를 못 읽음) |
-| `changed` | 등급·선순위 합계·종류별 건수·위험 신호 중 바뀐 것이 있는지 |
-| `alert` | 선순위 합계나 건수가 늘었거나, 위험·주의 신호가 새로 생겼거나, 등급이 나빠졌는지 |
+| `status` | `compared`, `no_baseline`(처음 분석에 읽은 등기부가 없음), `failed`(새 등기부를 못 읽음), `address_mismatch`(새 등기부 주소가 입력 주소와 달라 다른 집일 수 있음. 비교하지 않음) |
+| `changed` | 등급·선순위 합계·종류별 건수·위험 신호·소유자 중 바뀐 것이 있는지 |
+| `alert` | 선순위 합계나 건수가 늘었거나, 위험·주의 신호가 새로 생기거나 건수가 늘었거나, 소유자가 바뀌었거나, 등급이 나빠졌는지 |
 | `grade`, `senior_amount_total`, `senior_burden_ratio` | 처음과 지금 값 (`before`, `after`) |
 | `senior_counts_changed` | 바뀐 종류별 건수. 예: `{"mortgage": {"before": 1, "after": 2}}` |
 | `flags_added`, `flags_removed` | 새로 생긴 신호, 사라진 신호 (`code`, `level`, `title`) |
+| `flags_increased` | 양쪽에 있지만 건수(`value`)가 늘어난 등기부 신호. 예: 가압류 1건 → 2건 (`before`, `after`) |
+| `ownership` | `ownership_transfer_count`(소유권이전 건수), `last_ownership_date`(마지막 소유권 접수일)의 `before`·`after`와 `changed`. 이름은 쓰지 않음. 이 기능 전에 한 분석은 칸이 없어 비교하지 않음 |
 | `summary` | 화면에 그대로 보여 줄 문장 목록 |
 
 ## 외부 API 키 등록

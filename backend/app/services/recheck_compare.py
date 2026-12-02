@@ -23,11 +23,19 @@ FLAG_TITLES = {
     "LAND_RIGHT_CHECK_NEEDED": "대지권·토지 별도등기 확인 필요",
 }
 COUNT_LABELS = {"mortgage": "근저당", "hypothec": "저당권", "jeonse_right": "전세권", "lease_right": "임차권"}
+# value가 건수인 등기부 신호. 이미 있던 신호도 건수가 늘면 새 권리가 생긴 것
+COUNT_FLAGS = ("OWNERSHIP_RESTRICTED", "PROVISIONAL_REGISTRATION", "TRUST_REGISTERED", "JEONSE_RIGHT_EXISTS",
+               "LEASE_RIGHT_REGISTERED")
+ADDRESS_MISMATCH = "REGISTRY_ADDRESS_MISMATCH"
 GRADE_ORDER = {"안전": 0, "주의": 1, "위험": 2}  # 판단보류는 순서 밖
 
 
 def compare_results(before: dict, after: dict) -> dict[str, Any]:
-    """두 분석 결과(result)를 비교합니다. status: compared / no_baseline(처음 등기부 없음) / failed(새 등기부를 못 읽음)."""
+    """두 분석 결과(result)를 비교합니다.
+
+    status: compared / no_baseline(처음 등기부 없음) / failed(새 등기부를 못 읽음)
+            / address_mismatch(새 등기부 주소가 입력 주소와 달라 다른 집일 수 있음)
+    """
     grade = {"before": before.get("grade"), "after": after.get("grade")}
     if _registry_status(before) != "ok":
         return {"status": "no_baseline", "changed": None, "alert": None, "grade": grade,
@@ -35,6 +43,10 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
     if _registry_status(after) != "ok":
         return {"status": "failed", "changed": None, "alert": None, "grade": grade,
                 "summary": ["새로 올린 등기부를 읽지 못해 비교하지 못했습니다. 더 선명한 사진이나 PDF 원본을 올려 주세요."]}
+    if _has_flag(after, ADDRESS_MISMATCH) and not _has_flag(before, ADDRESS_MISMATCH):
+        return {"status": "address_mismatch", "changed": None, "alert": None, "grade": grade,
+                "summary": ["새로 올린 등기부의 주소가 입력한 주소와 달라요. 다른 집 등기부일 수 있어 비교하지 않았습니다. "
+                            "같은 집 등기부인지 확인하고 다시 올려 주세요."]}
 
     reg_b, reg_a = before.get("registry_summary") or {}, after.get("registry_summary") or {}
     senior = {"before": reg_b.get("senior_amount_total"), "after": reg_a.get("senior_amount_total")}
@@ -51,16 +63,32 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
     flags_a = {f["code"]: f for f in after.get("flags") or []}
     flags_added = [_flag_view(f) for code, f in flags_a.items() if code not in flags_b]
     flags_removed = [_flag_view(f) for code, f in flags_b.items() if code not in flags_a]
+    flags_increased = [
+        {**_flag_view(flags_a[code]), "before": flags_b[code].get("value"), "after": flags_a[code].get("value")}
+        for code in COUNT_FLAGS
+        if code in flags_a and code in flags_b and _num(flags_a[code].get("value")) > _num(flags_b[code].get("value"))
+    ]
+
+    owner = {k: {"before": reg_b.get(k), "after": reg_a.get(k)}
+             for k in ("ownership_transfer_count", "last_ownership_date")}
+    # 처음 결과에 칸이 없으면(이 기능 전에 한 분석) 소유자 변경은 판단하지 않습니다
+    owner_changed = owner["ownership_transfer_count"]["before"] is not None and (
+        _num(owner["ownership_transfer_count"]["after"]) > _num(owner["ownership_transfer_count"]["before"])
+        or owner["last_ownership_date"]["after"] != owner["last_ownership_date"]["before"])
 
     senior_up = None not in senior.values() and senior["after"] > senior["before"]
     count_up = any(v["after"] > v["before"] for v in counts_changed.values())
     grade_worse = (grade["before"] in GRADE_ORDER and grade["after"] in GRADE_ORDER
                    and GRADE_ORDER[grade["after"]] > GRADE_ORDER[grade["before"]])
     new_warning = any(f["level"] in ("위험", "주의") for f in flags_added)
-    changed = bool(counts_changed or flags_added or flags_removed or senior["before"] != senior["after"]
-                   or grade["before"] != grade["after"])
+    changed = bool(counts_changed or flags_added or flags_removed or flags_increased or owner_changed
+                   or senior["before"] != senior["after"] or grade["before"] != grade["after"])
+    alert = bool(senior_up or count_up or new_warning or grade_worse or flags_increased or owner_changed)
 
     summary: list[str] = []
+    if owner_changed:
+        summary.append(f"소유자가 바뀌었어요 (마지막 소유권 접수일 {owner['last_ownership_date']['before'] or '알 수 없음'} → "
+                       f"{owner['last_ownership_date']['after'] or '알 수 없음'}). 계약한 임대인과 지금 소유자가 같은지 확인하세요.")
     if grade["before"] != grade["after"]:
         summary.append(f"등급: {grade['before']} → {grade['after']}")
     if senior["before"] != senior["after"]:
@@ -69,23 +97,27 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
         summary.append(f"{COUNT_LABELS.get(k, k)}: {v['before']}건 → {v['after']}건")
     for f in flags_added:
         summary.append(f"새 신호: {f['title']} ({f['level']})")
+    for f in flags_increased:
+        summary.append(f"늘어난 신호: {f['title']} {f['before']}건 → {f['after']}건")
     for f in flags_removed:
         summary.append(f"사라진 신호: {f['title']}")
     if not changed:
         summary.append("처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다.")
-    elif senior_up or count_up or new_warning or grade_worse:
+    elif alert:
         summary.append("잔금 전에 새로 생긴 권리를 등기부 원본에서 꼭 확인하세요.")
 
     return {
         "status": "compared",
         "changed": changed,
-        "alert": bool(senior_up or count_up or new_warning or grade_worse),
+        "alert": alert,
         "grade": grade,
         "senior_amount_total": senior,
         "senior_burden_ratio": ratio,
         "senior_counts_changed": counts_changed,
         "flags_added": flags_added,
         "flags_removed": flags_removed,
+        "flags_increased": flags_increased,
+        "ownership": {**owner, "changed": owner_changed},
         "summary": summary,
     }
 
@@ -95,6 +127,14 @@ def _registry_status(result: dict) -> str | None:
         if item.get("part") == "registry":
             return item.get("status")
     return None
+
+
+def _has_flag(result: dict, code: str) -> bool:
+    return any(f.get("code") == code for f in result.get("flags") or [])
+
+
+def _num(value: Any) -> float:
+    return value if isinstance(value, (int, float)) else 0
 
 
 def _flag_view(f: dict) -> dict:

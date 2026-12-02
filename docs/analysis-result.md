@@ -50,6 +50,8 @@
 | `registry_summary.senior_counts` | 종류별 건수. `mortgage`(근저당), `hypothec`(저당권), `jeonse_right`(전세권), `lease_right`(임차권) |
 | `registry_summary.summary_label` | 한 줄 요약. 예: `"근저당 2건 · 전세권 1건"`, 없으면 `"선순위 등기 없음"` |
 | `registry_summary.senior_amount_missing_count` | 금액을 못 읽은 선순위 등기 건수. 1 이상이면 화면에 따로 표시 |
+| `registry_summary.ownership_transfer_count` | 말소되지 않은 소유권이전 등기 건수. 등기부 재확인에서 소유자가 바뀌었는지 비교할 때 씀 (이름은 넣지 않음) |
+| `registry_summary.last_ownership_date` | 가장 최근 소유권보존·이전 접수일 (`YYYY-MM-DD`). 없으면 `null` |
 | `flags[]` | 신호 하나당 객체 하나. `code`, `level`(`안전`, `주의`, `위험`, `확인필요`), `value`, `threshold`, `source` |
 | `special_terms.extraction_status` | 특약 구역 추출 상태. `ok`, `failed`. 실패하면 AI는 누락 대신 판단 보류로 처리 |
 | `special_terms.section_text` | 마스킹을 마친 특약 구역 텍스트. 실패하면 `null` |
