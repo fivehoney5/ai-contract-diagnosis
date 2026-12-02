@@ -101,7 +101,7 @@ uvicorn app.main:app --reload
 | `senior_counts_changed` | 바뀐 종류별 건수. 예: `{"mortgage": {"before": 1, "after": 2}}` |
 | `flags_added`, `flags_removed` | 새로 생긴 신호, 사라진 신호 (`code`, `level`, `title`) |
 | `flags_increased` | 양쪽에 있지만 건수(`value`)가 늘어난 등기부 신호. 예: 가압류 1건 → 2건 (`before`, `after`) |
-| `ownership` | `ownership_transfer_count`(소유권이전 건수), `last_ownership_date`(마지막 소유권 접수일)의 `before`·`after`와 `changed`. 이름은 쓰지 않음. 이 기능 전에 한 분석은 칸이 없어 비교하지 않음 |
+| `ownership` | `ownership_transfer_count`(소유권이전 건수), `last_ownership_date`(마지막 소유권 접수일)의 `before`·`after`와 `changed`. 이름은 쓰지 않음. 이 기능 전에 한 분석은 `before`가 `null`이고 `changed`는 `false`이며, `summary`에 "소유자 변경은 확인하지 못했어요" 안내가 붙음 |
 | `summary` | 화면에 그대로 보여 줄 문장 목록 |
 
 ## 외부 API 키 등록

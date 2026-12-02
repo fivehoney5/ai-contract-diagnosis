@@ -105,6 +105,10 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
         summary.append("처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다.")
     elif alert:
         summary.append("잔금 전에 새로 생긴 권리를 등기부 원본에서 꼭 확인하세요.")
+    if owner["ownership_transfer_count"]["before"] is None:
+        # 소유자 비교 칸이 생기기 전에 저장된 분석: "바뀐 것 없음"이 소유자까지 확인한 뜻으로 읽히지 않게 따로 알림
+        summary.append("처음 분석에는 소유자 정보가 없어 소유자 변경은 확인하지 못했어요. "
+                       "새 등기부 갑구에서 소유자가 계약한 임대인과 같은지 직접 확인하세요.")
 
     return {
         "status": "compared",
