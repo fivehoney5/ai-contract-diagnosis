@@ -89,7 +89,12 @@ def test_owner_change_raises_alert():
 
     old = {**BEFORE, "registry_summary": {k: v for k, v in BEFORE["registry_summary"].items()
                                           if k not in ("ownership_transfer_count", "last_ownership_date")}}
-    assert compare_results(old, BEFORE)["ownership"]["changed"] is False  # 예전 결과(칸 없음)는 바뀐 것으로 안 봄
+    c_old = compare_results(old, BEFORE)
+    assert c_old["ownership"]["changed"] is False  # 예전 결과(칸 없음)는 바뀐 것으로 안 봄
+    # "바뀐 것 없음"이 소유자까지 확인한 뜻으로 읽히지 않게 따로 안내 (준석님 #49 재리뷰 참고 의견)
+    assert c_old["summary"][0] == "처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다."
+    assert c_old["summary"][-1].startswith("처음 분석에는 소유자 정보가 없어 소유자 변경은 확인하지 못했어요.")
+    assert not any("소유자 정보가 없어" in s for s in compare_results(BEFORE, BEFORE)["summary"])  # 요즘 분석은 안 붙음
 
 
 def test_address_mismatch_stops_comparison():
