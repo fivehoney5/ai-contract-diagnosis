@@ -56,6 +56,9 @@ class GeminiTests(unittest.TestCase):
             self.assertEqual(self.selector.compose(payload), plan)
         body = post.call_args.kwargs["json"]
         self.assertEqual(body["generationConfig"]["responseMimeType"], "application/json")
+        schema = body["generationConfig"]["responseJsonSchema"]
+        self.assertEqual(schema["properties"]["evidence_ids"]["items"]["enum"], ["guide:first", "guide:second"])
+        self.assertEqual(schema["properties"]["template_id"], {"type": "null"})
         self.assertEqual(json.loads(body["contents"][0]["parts"][0]["text"].split("\n", 1)[1]), payload)
 
     def test_no_candidates_skip_request(self):

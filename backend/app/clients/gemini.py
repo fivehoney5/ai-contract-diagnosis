@@ -43,7 +43,26 @@ class GeminiEvidenceSelector:
             'template_id는 추천할 공개 계약서 예시가 evidence_ids에 들어 있을 때만 쓰고, 그 외에는 null을 반환하세요. '
             '새 문장이나 법률 판단을 쓰지 마세요.\n' + public_json
         )
-        text = self._request(prompt, json_mode=True)
+        candidate_ids = [item["id"] for item in payload["evidence"]]
+        if not candidate_ids:
+            return None
+        template = payload["template_id"]
+        template_schema = {"type": "null"} if template is None else {
+            "anyOf": [{"type": "null"}, {"type": "string", "enum": [template]}],
+        }
+        schema = {
+            "type": "object",
+            "properties": {
+                "evidence_ids": {
+                    "type": "array", "minItems": 1, "maxItems": 2,
+                    "items": {"type": "string", "enum": candidate_ids},
+                },
+                "template_id": template_schema,
+            },
+            "required": ["evidence_ids", "template_id"],
+            "additionalProperties": False,
+        }
+        text = self._request(prompt, schema=schema)
         if text is None:
             return None
         try:
@@ -51,10 +70,11 @@ class GeminiEvidenceSelector:
         except ValueError:
             return None
 
-    def _request(self, prompt, *, json_mode=False):
+    def _request(self, prompt, *, schema=None):
         generation = {"temperature": 0, "maxOutputTokens": 512}
-        if json_mode:
+        if schema is not None:
             generation["responseMimeType"] = "application/json"
+            generation["responseJsonSchema"] = schema
         try:
             response = (self._post or httpx.post)(
                 self._url,
