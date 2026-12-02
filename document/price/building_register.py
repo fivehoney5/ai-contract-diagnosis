@@ -4,6 +4,7 @@
     - 건축년도 (사용승인일 useAprDay의 연도)
     - 주용도 (mainPurpsCdNm, etcPurps) -> 주거용인지 판단
     - 동·호를 넣으면 그 호의 전유부 용도 (근린생활시설로 등록된 호 찾기)
+    - 동·호로 그 호의 전용면적 (find_unit_area, 면적을 입력하지 않았을 때 시세 산정에 씀)
 
 쓰는 기능:
     - 표제부       : BldRgstHubService/getBrTitleInfo
@@ -204,7 +205,7 @@ def fetch_building_info(
     # 주건축물(부속건축물 제외)만, 동 이름을 넣었으면 그 동을 우선
     main = [t for t in titles if _t(t, "mainAtchGbCd") in ("0", "")] or titles
     if dong_nm:
-        picked = [t for t in main if _t(t, "dongNm").replace(" ", "") == dong_nm.replace(" ", "")]
+        picked = [t for t in main if _norm_dong(_t(t, "dongNm")) == _norm_dong(dong_nm)]
         if picked:
             main = picked
         else:
@@ -240,11 +241,7 @@ def fetch_building_info(
 
     if ho_nm:
         info.unit_dong, info.unit_ho = dong_nm or "", ho_nm
-        params = dict(base, hoNm=ho_nm)
-        if dong_nm:
-            params["dongNm"] = dong_nm
-        units = [u for u in _call(http, EXPOS_OP, params, timeout, use, service_key) if _t(u, "exposPubuseGbCdNm") == "전유"]
-        units = [u for u in units if _t(u, "hoNm") == ho_nm and (not dong_nm or _t(u, "dongNm") == dong_nm)]
+        units = _unit_rows(http, base, ho_nm, dong_nm, timeout, use, service_key)
         judged = [
             (u, is_residential_purpose(_t(u, "mainPurpsCd"), _t(u, "mainPurpsCdNm"), _t(u, "etcPurps")))
             for u in units
@@ -280,3 +277,117 @@ def fetch_building_info(
             info.unit_check_reason = UNIT_CHECK_UNKNOWN
             info.notes.append("건물에 근린생활시설 등 주거용이 아닌 부분이 있는데 계약할 호실의 용도를 확인하지 못했습니다.")
     return info
+
+
+def _norm_dong(name: str | None) -> str:
+    """'101동', '101 동', '101' -> '101'. 대장과 주소의 동 표기가 달라도 맞춰 본다."""
+    text = (name or "").replace(" ", "")
+    return text[:-1] if text.endswith("동") and len(text) > 1 else text
+
+
+def _norm_ho(name: str | None) -> str:
+    text = (name or "").replace(" ", "")
+    return text[:-1] if text.endswith("호") and len(text) > 1 else text
+
+
+def _parse_area(text: str) -> float | None:
+    try:
+        value = float(text)
+    except ValueError:
+        return None
+    return value if value > 0 else None
+
+
+AREA_PAGE_ROWS = 100
+AREA_MAX_PAGES = 10  # 큰 단지에서 같은 호수가 수십 개 동에 있어도 1,000행까지 본다
+
+
+def _expos_rows(http, params: dict, timeout: float, cache, service_key: str | None) -> list[ET.Element]:
+    """전유공용면적을 쪽 단위로 끝까지 모은다 (같은 호수가 여러 동에 있으면 100행을 넘을 수 있음)."""
+    rows: list[ET.Element] = []
+    for page in range(1, AREA_MAX_PAGES + 1):
+        items = _call(http, EXPOS_OP, dict(params, pageNo=page), timeout, cache, service_key)
+        rows.extend(items)
+        if len(items) < int(params["numOfRows"]):
+            break
+    return rows
+
+
+def _unit_rows(http, base: dict, ho_nm: str, dong_nm: str | None, timeout: float, cache, service_key: str | None) -> list[ET.Element]:
+    """전유공용면적에서 그 호(동을 넣으면 그 동의 호)의 '전유' 행만 돌려준다.
+
+    대장의 호 이름은 '1003호'로 적힌 곳과 '1003'으로 적힌 곳이 있고, API는 정확히 같은 값만 찾는다.
+    그래서 두 표기로 차례로 찾고, 동은 API 조건에 넣지 않고 '101동'과 '101'을 같게 보며 직접 거른다.
+    """
+    ho = _norm_ho(ho_nm)
+    params = {k: v for k, v in base.items() if k not in ("hoNm", "dongNm", "pageNo")}
+    params["numOfRows"] = AREA_PAGE_ROWS
+    for ho_query in (f"{ho}호", ho):
+        rows = _expos_rows(http, dict(params, hoNm=ho_query), timeout, cache, service_key)
+        units = [u for u in rows if _t(u, "exposPubuseGbCdNm") == "전유" and _norm_ho(_t(u, "hoNm")) == ho]
+        if dong_nm:
+            units = [u for u in units if _norm_dong(_t(u, "dongNm")) == _norm_dong(dong_nm)]
+        if units:
+            return units
+    return []
+
+
+def find_unit_area(
+    bjdong_code: str,
+    jibun: str,
+    *,
+    ho_nm: str | None,
+    dong_nm: str | None = None,
+    sigungu_cd: str | None = None,
+    service_key: str | None = None,
+    session: requests.Session | None = None,
+    timeout: float = 10.0,
+    cache=USE_DEFAULT_CACHE,
+) -> dict:
+    """건축물대장 전유부에서 계약할 호실의 전용면적(㎡)을 찾는다.
+
+    돌려주는 값: {"area_m2": float | None, "note": str}
+    확실한 값 하나를 고를 수 없으면 area_m2는 None이고 note에 이유를 적는다 (면적을 지어내지 않음).
+        - 호수를 모름, 지번 형식이 아님, API 오류
+        - 전유부에 그 호가 없음 (다가구 같은 일반건축물은 전유부가 없음)
+        - 같은 호수가 여러 동에 있는데 동을 모르고 면적도 서로 다름
+        - 한 호에 전유 행이 여러 개 (복층 등)
+    같은 호수가 여러 동에 있어도 전유면적이 모두 같으면 그 값을 쓴다 (어느 동이든 면적은 같음).
+    """
+    ho = _norm_ho(ho_nm)
+    if not ho:
+        return {"area_m2": None, "note": "호수를 몰라 건축물대장에서 전용면적을 찾지 않았습니다."}
+    try:
+        sgg, bjd = split_bjdong_code(bjdong_code, sigungu_cd)
+        plat_gb, bun, ji = parse_jibun(jibun)
+    except ValueError as e:
+        return {"area_m2": None, "note": f"주소 형식 때문에 건축물대장에서 전용면적을 찾지 못했습니다: {e}"}
+
+    base = {"sigunguCd": sgg, "bjdongCd": bjd, "platGbCd": plat_gb, "bun": bun, "ji": ji}
+    try:
+        units = _unit_rows(session or requests.Session(), base, ho, dong_nm, timeout, resolve_cache(cache, session), service_key)
+    except RuntimeError as e:  # BuildingRegisterError, .env에 키가 없음
+        return {"area_m2": None, "note": "건축물대장을 조회하지 못해 전용면적을 자동으로 찾지 못했습니다.", "detail": str(e)}
+
+    label = f"{dong_nm + ' ' if dong_nm else ''}{ho}호"
+    if not units:
+        return {"area_m2": None, "note": f"건축물대장 전유부에서 {label}를 찾지 못해 전용면적을 자동으로 채우지 않았습니다."}
+
+    by_dong: dict[str, list[ET.Element]] = {}
+    for u in units:
+        by_dong.setdefault(_norm_dong(_t(u, "dongNm")), []).append(u)
+    if any(len(rows_) > 1 for rows_ in by_dong.values()):
+        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유 부분이 여러 개(복층 등)라 전용면적을 자동으로 채우지 않았습니다."}
+
+    areas = {_parse_area(_t(u, "area")) for u in units}
+    if None in areas:
+        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유면적이 비어 있어 자동으로 채우지 않았습니다."}
+    if len(areas) > 1:
+        names = sorted(_t(u, "dongNm") or "(동 없음)" for u in units)
+        dongs = ", ".join(names[:5]) + (f" 외 {len(names) - 5}개" if len(names) > 5 else "")
+        return {"area_m2": None, "note": f"{ho}호가 여러 동({dongs})에 있고 면적이 달라 전용면적을 자동으로 채우지 않았습니다. 동을 함께 입력해 주세요."}
+    area = areas.pop()
+    note = f"전용면적은 건축물대장 값({area:g}㎡)을 썼습니다."
+    if len(units) > 1:
+        note += f" ({ho}호가 {len(units)}개 동에 있지만 면적이 모두 같습니다.)"
+    return {"area_m2": area, "note": note}

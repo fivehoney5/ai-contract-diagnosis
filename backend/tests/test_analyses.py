@@ -82,6 +82,46 @@ def test_engine_skips_price_without_area_or_address():
     assert calls.result_kwargs["address"] is failed
 
 
+def test_engine_fills_area_from_building_register_when_missing():
+    calls = Calls()
+    seen = {}
+
+    def find(bjdong_cd, jibun, **kw):
+        seen.update(bjdong_cd=bjdong_cd, jibun=jibun, **kw)
+        return {"area_m2": 59.94, "note": "전용면적은 건축물대장 값(59.94㎡)을 썼습니다."}
+
+    addr = {"status": "ok", "address": {"bjdong_cd": "1135010500", "jibun": "720", "dong_nm": "601동", "ho_nm": "1004"}}
+    engine = replace(fake_engine(calls, address=addr), find_unit_area=find)
+    out = engine.run(AnalysisInput("주소", "아파트", 1), "id7")
+    assert calls.price_kwargs["area"] == 59.94
+    assert seen == {"bjdong_cd": "1135010500", "jibun": "720", "dong_nm": "601동", "ho_nm": "1004"}
+    assert any("건축물대장 값" in n for n in out.notes)
+
+
+def test_engine_prefers_input_and_registry_area_over_building_register():
+    calls = Calls()
+    addr = {"status": "ok", "address": {"bjdong_cd": "1135010500", "jibun": "720"}}
+
+    def find(*a, **kw):
+        raise AssertionError("면적이 있으면 건축물대장을 부르지 않음")
+
+    engine = replace(fake_engine(calls, address=addr), find_unit_area=find)
+    engine.run(AnalysisInput("주소", "아파트", 1, area_m2=33.0), "id8")
+    assert calls.price_kwargs["area"] == 33.0
+    engine.run(AnalysisInput("주소", "아파트", 1, registry_files=[b"%PDF"]), "id9")
+    assert calls.price_kwargs["area"] == 84.97
+
+
+def test_engine_asks_for_area_when_building_register_has_no_single_answer():
+    calls = Calls()
+    addr = {"status": "ok", "address": {"bjdong_cd": "1135010500", "jibun": "720"}}
+    find = lambda *a, **kw: {"area_m2": None, "note": "호수를 몰라 건축물대장에서 전용면적을 찾지 않았습니다."}
+    out = replace(fake_engine(calls, address=addr), find_unit_area=find).run(AnalysisInput("주소", "아파트", 1), "id10")
+    assert calls.price_kwargs is None
+    assert any("호수를 몰라" in n for n in out.notes)
+    assert any("면적을 입력" in n for n in out.notes)
+
+
 def test_engine_passes_registry_photos_as_list():
     calls = Calls()
     fake_engine(calls).run(AnalysisInput("주소", "아파트", 1, registry_files=[b"p1", b"p2"]), "id6")
