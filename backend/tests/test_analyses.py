@@ -185,3 +185,86 @@ def test_engine_adds_report_before_persistence():
     assert result["grade"] == "주의"
     assert result["report_cards"][0]["code"] == "SENIOR_BURDEN_HIGH"
     assert "74.67%" in result["report_cards"][0]["description"]
+
+
+def _multi_household_engine(calls: Calls) -> AnalysisEngine:
+    """실제 등급 모듈 + 다가구 등기부(다른 세대 보증금 확인 신호)를 돌려주는 가짜 시세·등기부."""
+    real = AnalysisEngine.from_document_modules()
+    hidden = {"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED", "level": "확인필요", "value": None, "threshold": None,
+              "source": "테스트"}
+    registry = {
+        "data_status_item": {"part": "registry", "status": "ok", "reason_code": None, "reason": None},
+        "property": {"address_display": "가상 주소", "exclusive_area_m2": 29.8},
+        "senior_amount_used": 0,
+        "registry_card": {"senior_amount_total": 0, "senior_amount_complete": True, "senior_amount_missing_count": 0,
+                          "counts": {}},
+        "flags": [hidden],
+        "detail": None,
+    }
+
+    def analyze_price(property_type, **kw):
+        calls.price_kwargs = kw
+        senior, deposit, price = kw["senior_amount_used"], kw["deposit"], 400_000_000
+        return {
+            "data_status_item": {"part": "price", "status": "ok", "reason_code": None, "reason": None},
+            "property": {"housing_type": property_type, "exclusive_area_m2": kw["area"]},
+            "price_card": {"deposit": deposit, "senior_amount_used": senior, "estimated_price": price,
+                           "sample_count": 4, "confidence": "높음", "jeonse_ratio": round(deposit / price, 4),
+                           "senior_burden_ratio": round((senior + deposit) / price, 4)},
+            "flags": [],
+            "detail": None,
+        }
+
+    terms = {"extraction_status": "ok", "masked": True, "page": 2, "section_text": "1. 가상 특약"}
+    return replace(
+        real,
+        resolve_address=lambda text, **kw: ADDRESS_OK,
+        to_price_args=lambda a: {"lawd_cd": "11500", "dong": "가상동", "building": "1"},
+        analyze_price=analyze_price,
+        analyze_registry=lambda src, **kw: registry,
+        analyze_contract=lambda files: terms,
+        enrich_report=None,
+    )
+
+
+def test_other_tenant_deposits_lifts_multi_household_hold():
+    base = dict(address="가상 주소", property_type="연립다세대", deposit=200_000_000,
+                registry_files=[b"%PDF"], contract_files=[b"%PDF"])
+
+    unknown = _multi_household_engine(Calls()).run(AnalysisInput(**base), "m1")
+    assert unknown.result["grade"] == "판단보류"  # 다가구인데 다른 세대 보증금을 모름
+    assert unknown.result["price_card"]["other_tenant_deposits"] is None
+
+    # 시세 4억, 보증금 2억, 등기부 선순위 0 + 다른 세대 1억 -> (1억+2억)/4억 = 0.75 주의
+    known = _multi_household_engine(Calls()).run(AnalysisInput(**base, other_tenant_deposits=100_000_000), "m2")
+    card = known.result["price_card"]
+    assert card["other_tenant_deposits"] == 100_000_000
+    assert card["senior_amount_used"] == 100_000_000
+    assert card["senior_burden_ratio"] == 0.75
+    assert known.result["grade"] == "주의"
+    assert any("100,000,000원" in n for n in known.notes)
+
+
+def test_engine_passes_other_tenant_deposits():
+    calls = Calls()
+    out = fake_engine(calls).run(AnalysisInput("주소", "아파트", 1, other_tenant_deposits=5), "id7")
+    assert calls.result_kwargs["other_tenant_deposits"] == 5
+    assert any("넣지 못했습니다" in n for n in out.notes)  # 선순위 금액을 모르면 더할 수 없음
+
+    calls = Calls()
+    fake_engine(calls).run(AnalysisInput("주소", "아파트", 1), "id8")
+    assert calls.result_kwargs["other_tenant_deposits"] is None
+
+
+def test_create_accepts_other_tenant_deposits(client):
+    http, calls = client
+    base = {"address": "주소", "property_type": "연립다세대", "deposit": "200000000"}
+    ok = http.post("/api/analyses", data={**base, "other_tenant_deposits": "100000000"})
+    assert ok.status_code == 201, ok.text
+    assert ok.json()["input"]["other_tenant_deposits"] == 100_000_000
+    assert calls.result_kwargs["other_tenant_deposits"] == 100_000_000
+    assert http.get(f"/api/analyses/{ok.json()['analysis_id']}").json()["input"]["other_tenant_deposits"] == 100_000_000
+
+    assert http.post("/api/analyses", data=base).json()["input"]["other_tenant_deposits"] is None
+    assert http.post("/api/analyses", data={**base, "other_tenant_deposits": "-1"}).status_code == 422
+    assert http.post("/api/analyses", data={**base, "other_tenant_deposits": "0"}).status_code == 201  # 다른 세대 없음

@@ -21,6 +21,7 @@ class AnalysisInput:
     area_m2: float | None = None  # 없으면 등기부의 전용면적을 씀
     dong_nm: str | None = None
     ho_nm: str | None = None
+    other_tenant_deposits: int | None = None  # 다가구 등에서 다른 세대 보증금 합계(원). 없으면 다가구는 판단보류
     registry_files: list[bytes] = field(default_factory=list)  # PDF 하나 또는 사진 여러 장(쪽 순서대로)
     contract_files: list[bytes] = field(default_factory=list)
 
@@ -110,8 +111,15 @@ class AnalysisEngine:
             price=price,
             registry=registry,
             special_terms=special_terms,
+            other_tenant_deposits=data.other_tenant_deposits,
             analysis_id=analysis_id,
         )
+        if data.other_tenant_deposits is not None:
+            # 등급 모듈은 등기부 선순위 금액을 알 때만 더한다 (모르면 어차피 판단보류)
+            if (result.get("price_card") or {}).get("senior_amount_used") is not None:
+                notes.append(f"입력한 다른 세대 보증금 {data.other_tenant_deposits:,}원을 선순위에 더해 계산했습니다.")
+            else:
+                notes.append("등기부 선순위 금액을 알 수 없어 입력한 다른 세대 보증금을 계산에 넣지 못했습니다.")
         if self.enrich_report is not None:
             result = self.enrich_report(result)
         return AnalysisOutput(result=result, notes=notes)
