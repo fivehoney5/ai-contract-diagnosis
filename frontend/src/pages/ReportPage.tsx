@@ -130,8 +130,14 @@ function Report({ record }: { record: AnalysisRecord }) {
             <section className="notice notice--caution" aria-labelledby="non-residential">
               <h2 id="non-residential">주거용이 아닌 호실이에요 (근린생활시설 등)</h2>
               <p>
-                HUG 전세보증금반환보증 대상에서 제외되는 용도예요. 전입신고·보증보험 가입이 어려울 수 있어 등급을 최소
-                「주의」로 정했어요. 계약 전에 건축물대장에서 계약할 호실의 용도를 꼭 확인하세요.
+                HUG 전세보증금반환보증 대상에서 제외되는 용도예요. 전입신고·보증보험 가입이 어려울 수 있어요.{' '}
+                {/* 주소 불일치면 등급 모듈이 근생보다 먼저 판단보류로 정한다. 그때 "최소 주의"라고 쓰면 등급과 어긋난다 */}
+                {hold
+                  ? r.flags.some((f) => f.code === 'REGISTRY_ADDRESS_MISMATCH')
+                    ? '다만 입력한 주소와 등기부 주소가 달라 등급은 「판단보류」예요.'
+                    : '다만 다른 이유로 등급은 「판단보류」예요.'
+                  : '그래서 등급을 최소 「주의」로 정했어요.'}{' '}
+                계약 전에 건축물대장에서 계약할 호실의 용도를 꼭 확인하세요.
               </p>
             </section>
           )}
