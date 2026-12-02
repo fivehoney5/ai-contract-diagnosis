@@ -55,7 +55,8 @@ REASON_CODE_MAP = {
 
 CONFIDENCE_KO = {"high": "높음", "medium": "중간", "low": "낮음"}
 
-# 신호 level (NON_RESIDENTIAL은 임시·팀 확인 필요, PRICE_INFLATION_SUSPECTED 30% 초과 주의는 11/29 팀 확정)
+# 신호 level (NON_RESIDENTIAL은 임시·팀 확인 필요)
+# PRICE_INFLATION_SUSPECTED는 팀 합의 2026-12-02로 주의 -> 확인필요(등급 영향 없음). 30%는 공식 수치 근거가 없어 안내를 띄우는 팀 기준
 LEVEL_CAUTION = "주의"
 LEVEL_CHECK = "확인필요"
 
@@ -66,6 +67,17 @@ PRICE_API_UNAVAILABLE_MSG = "실거래가 서비스에 일시적으로 연결할
 PRICE_PARSE_FAILED_MSG = "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."
 
 VIOLATION_SOURCE = "공공데이터 건축물대장 API에 위반건축물 항목 없음, 건축물대장 열람본 확인 필요"
+
+
+INFLATION_NOTICE = "주변 시세보다 높아요. 감정평가나 주변 시세를 확인하세요."
+
+
+def inflation_source(label: str, threshold: float) -> str:
+    """신축 부풀림 의심 안내 문구. 앞 문장은 화면 안내, 괄호 안은 근거."""
+    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 3년 이내 신축의 ㎡당 가격이 같은 동 비슷한 면적·연식 "
+            f"거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {round(threshold * 100):g}%는 공식 수치가 아니라 "
+            "안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
+            "(찾기쉬운 생활법령정보 백문백답 \"전세사기피해의 유형\")")
 
 
 def map_reason_code(detail_code: str | None) -> str | None:
@@ -119,9 +131,9 @@ def price_flags(
             ))
         if INFLATION_WARNING in est.warnings and est.price_per_m2 and est.dong_reference_price_per_m2:
             flags.append(_flag(
-                INFLATION_WARNING, LEVEL_CAUTION,
+                INFLATION_WARNING, LEVEL_CHECK,
                 _ratio(est.price_per_m2 / est.dong_reference_price_per_m2 - 1), inflation_threshold,
-                f"국토교통부 {label} 매매 실거래가 (신축 ㎡당 가격과 같은 동 비슷한 면적·연식 거래의 ㎡당 중앙값 비교)",
+                inflation_source(label, inflation_threshold),
             ))
         if FLAG_NON_RESIDENTIAL in est.building_flags:
             flags.append(_flag(

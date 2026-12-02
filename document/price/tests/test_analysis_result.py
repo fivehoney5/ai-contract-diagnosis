@@ -196,9 +196,11 @@ class OtherTests(unittest.TestCase):
         dong = [T(f"이웃{i}", 45.0, 300_000_000 + i * 1_000_000, str(i + 10), 2023) for i in range(3)]
         r = run(new + dong, building="9", area=45.0, bjdong_cd=None)
         flag = next(f for f in r["flags"] if f["code"] == "PRICE_INFLATION_SUSPECTED")
-        self.assertEqual(flag["level"], "주의")
+        self.assertEqual(flag["level"], "확인필요")  # 팀 합의 2026-12-02: 등급 영향 없는 안내
         self.assertEqual(flag["threshold"], 0.3)
         self.assertAlmostEqual(flag["value"], 400 / 301 - 1, places=3)
+        self.assertTrue(flag["source"].startswith("주변 시세보다 높아요. 감정평가나 주변 시세를 확인하세요."))
+        self.assertIn("30%는 공식 수치가 아니라 안내를 띄우는 팀 기준", flag["source"])
 
     def test_non_residential_flag(self):
         def reg(bjdong_cd, jibun, **kw):

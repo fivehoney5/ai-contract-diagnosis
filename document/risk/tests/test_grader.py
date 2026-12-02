@@ -160,10 +160,22 @@ class BandTest(unittest.TestCase):
         self.assertIn("60% 이상 주의 / 70% 초과 위험", f["source"])
         self.assertNotIn("HUG", f["source"])
 
-    def test_default_senior_source_splits_hug_and_team(self):
+    def test_default_senior_source_is_hug_fee_bands(self):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75})[0]
-        self.assertIn("80%는 HUG 등기부 확인 안내 기준, 70%는 팀 기준", f["source"])
+        self.assertIn("HUG 전세보증금반환보증 보증료의 부채비율 구간 경계(70% 이하 / 80% 이하 / 80% 초과)", f["source"])
+        self.assertIn("위험 경고 기준이 아니라 보증료 구간", f["source"])
+        self.assertNotIn("팀 기준", f["source"])
         self.assertNotIn("초안", f["source"])
+
+    def test_only_danger_boundary_changed_falls_back_to_team(self):
+        f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75}, RiskConfig(senior_caution=0.65))[0]
+        self.assertIn("(팀 기준)", f["source"])
+        self.assertNotIn("HUG", f["source"])
+
+    def test_inflation_notice_does_not_change_grade(self):
+        inflation = {"code": "PRICE_INFLATION_SUSPECTED", "level": "확인필요", "value": 0.46, "threshold": 0.3, "source": "s"}
+        items = [{"part": "price", "status": "ok"}, {"part": "registry", "status": "ok"}]
+        self.assertEqual(decide_grade([inflation], items, price_card={"senior_burden_ratio": 0.4}), "안전")
 
 
 class GradeTest(unittest.TestCase):

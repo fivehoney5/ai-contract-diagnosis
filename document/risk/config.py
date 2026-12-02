@@ -43,8 +43,9 @@ class RiskConfig:
     # 시세 신뢰도가 이 값이면 시세 영역(가격) 신호만 주의까지만 반영하고, 가격 카드에 low_confidence_label을 붙인다 (팀 합의 2026-11-27)
     low_confidence: str = "낮음"
     low_confidence_label: str = "추정 시세 기준 · 신뢰도 낮음"
+    # PRICE_INFLATION_SUSPECTED는 팀 합의 2026-12-02로 확인필요(등급 영향 없음)라 낮출 대상이 아님
     price_area_codes: frozenset = field(default_factory=lambda: frozenset({
-        JEONSE_RATIO_HIGH, SENIOR_BURDEN_HIGH, NO_BUILDING_TRADES, PRICE_INFLATION_SUSPECTED,
+        JEONSE_RATIO_HIGH, SENIOR_BURDEN_HIGH, NO_BUILDING_TRADES,
     }))
 
     # 판단보류: 이 부분이 실패(또는 미제출)했고 위험 신호가 없으면 등급을 판단보류로 둔다 [초안]
@@ -85,13 +86,17 @@ def jeonse_source(cfg: RiskConfig) -> str:
             f"{_pct(cfg.jeonse_danger)} 초과 위험 (팀 기준)")
 
 
-# HUG 등기부 확인 안내의 "선순위+보증금 80% 이하 안전". 위험 경계가 이 값일 때만 HUG를 출처로 적는다
+# HUG 전세보증금반환보증 보증료의 부채비율((선순위 채권금액+전세보증금)/주택가액) 구간 경계: 70% 이하 / 80% 이하 / 80% 초과.
+# 출처: 서울주거포털 HUG 전세보증금반환보증 안내 https://housing.seoul.go.kr/site/main/content/sh01_060400 (보증료 항목)
+# 80%는 HUG 등기부 확인 안내의 "선순위+보증금 80% 이하 안전"과도 같다. 구간이 이 두 값일 때만 HUG를 출처로 적는다
+HUG_FEE_BANDS = (0.7, 0.8)
 HUG_SAFE_LIMIT = 0.8
 
 
 def senior_source(cfg: RiskConfig) -> str:
-    # docs/examples/analysis-result-ok.json 문구와 같음. 80%는 HUG 등기부 확인 안내, 70%는 팀 기준 (risk-rules.md 안건 6번)
+    # docs/examples/analysis-result-ok.json 문구와 같음 (팀 합의 2026-12-02: 70%도 "팀 기준" 대신 HUG 보증료 구간으로 표기)
     band = f"(선순위+보증금)/주택가격, {_pct(cfg.senior_caution)} 이상 주의 / {_pct(cfg.senior_danger)} 초과 위험"
-    if cfg.senior_danger == HUG_SAFE_LIMIT:
-        return f"{band} ({_pct(HUG_SAFE_LIMIT)}는 HUG 등기부 확인 안내 기준, {_pct(cfg.senior_caution)}는 팀 기준)"
+    if (cfg.senior_caution, cfg.senior_danger) == HUG_FEE_BANDS:
+        return (f"{band} (70%·80%는 HUG 전세보증금반환보증 보증료의 부채비율 구간 경계(70% 이하 / 80% 이하 / 80% 초과)로, "
+                f"위험 경고 기준이 아니라 보증료 구간임. 80%는 HUG 등기부 확인 안내의 안전 기준이기도 함)")
     return f"{band} (팀 기준)"
