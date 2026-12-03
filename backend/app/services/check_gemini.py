@@ -17,6 +17,7 @@ FINISH_REASONS = {"STOP", "MAX_TOKENS", "SAFETY", "RECITATION", "BLOCKLIST", "PR
 def check_model(key, model, timeout, *, post=None):
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
+    from ai.grounded_draft import validated_trust_explanation
     from ai.report_cards import enrich_analysis_result
     from ai.runtime_retrieval import make_retriever
 
@@ -59,13 +60,17 @@ def check_model(key, model, timeout, *, post=None):
     shown_ids = [item["id"] for item in card["evidence"]]
     accepted = (
         diagnostics["finish_reason"] == "STOP" and valid_ids
-        and set(plan) == {"evidence_ids", "template_id"} and plan["template_id"] is None
+        and set(plan) in ({"evidence_ids", "template_id"}, {"evidence_ids", "template_id", "explanation"})
+        and plan["template_id"] is None
         and shown_ids[:len(ids)] == ids
-        and evidence[ids[0]] in card["description"]
+        and (validated_trust_explanation(plan.get("explanation"), ids) or evidence[ids[0]]) in card["description"]
     )
     return {
         **diagnostics, "passed": bool(accepted), "accepted_public_ids": ids if accepted else [],
         "order_changed": shown_ids != list(evidence),
+        "generated_explanation_applied": bool(
+            accepted and validated_trust_explanation(plan.get("explanation"), ids)
+        ),
     }
 
 

@@ -1,7 +1,23 @@
 """Render explanations and example clauses from a validated model plan."""
+import re
+
 from .clause_review import COVERED_CLAUSE
 
 TEMPLATE_ID = "template:moj:lease-2023-1"
+
+TRUST_CONSENT_SOURCES = {"guide:hug:trust-consent", "guide:hug:trust-register", "incident:hug:trust-consent"}
+TRUST_SENTENCE = re.compile(
+    r"(?:계약 전(?:에)?|서명 전(?:에)?) "
+    r"신탁회사의? 동의(?: 여부)?를 (?:먼저 )?확인(?:해|하여) 주세요[.]"
+)
+
+
+def validated_trust_explanation(value, selected_ids):
+    """Allow plain wording for one reviewed action tied to the primary source."""
+    if not isinstance(value, str) or not selected_ids or selected_ids[0] not in TRUST_CONSENT_SOURCES:
+        return None
+    sentence = value.strip()
+    return sentence if TRUST_SENTENCE.fullmatch(sentence) else None
 
 
 def apply_grounded_draft(item, *, topic, compose, primary_summary_base=None):
@@ -23,7 +39,11 @@ def apply_grounded_draft(item, *, topic, compose, primary_summary_base=None):
         plan = compose(payload)
     except Exception:
         return item
-    if not isinstance(plan, dict) or set(plan) != {"evidence_ids", "template_id"}:
+    expected = {"evidence_ids", "template_id"}
+    if not isinstance(plan, dict) or not expected <= plan.keys():
+        return item
+    allowed = expected | ({"explanation"} if topic == "trust" else set())
+    if plan.keys() - allowed:
         return item
     ids = plan["evidence_ids"]
     if not isinstance(ids, list) or not 1 <= len(ids) <= 2:
@@ -45,7 +65,8 @@ def apply_grounded_draft(item, *, topic, compose, primary_summary_base=None):
             *(by_id[key]["summary"] for key in ids if by_id[key]["summary"] not in item["description"]),
         ])
     else:
-        description = f"{primary_summary_base} {by_id[ids[0]]['summary']}"
+        explanation = validated_trust_explanation(plan.get("explanation"), ids) if topic == "trust" else None
+        description = f"{primary_summary_base} {explanation or by_id[ids[0]]['summary']}"
 
     updated = {
         **item,
