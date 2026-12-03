@@ -46,6 +46,18 @@ class CorpusSearchTests(unittest.TestCase):
                 hits = search_public_corpus(query, source_type="qna", limit=3)
                 self.assertIn("qna:2464", [item.id for item in hits])
 
+    def test_colloquial_housing_questions_find_expected_sources(self):
+        cases = (
+            ("qna", "계약이 끝났는데 서로 아무 말이 없었어요.", "qna:2472"),
+            ("qna", "전세금을 올렸는데 늘어난 금액도 먼저 보호받나요?", "qna:2475"),
+            ("law", "서명 전에 집주인의 체납과 보증금 정보를 어디서 확인하나요?", "law:001248:제3조의7"),
+            ("law", "계약 만료 후 보증금을 못 받아 법원에 신청하려고 해요.", "law:001248:제3조의3"),
+        )
+        for kind, query, expected in cases:
+            with self.subTest(query=query):
+                hits = search_public_corpus(query, source_type=kind, limit=3)
+                self.assertIn(expected, [item.id for item in hits])
+
     def test_invalid_collection(self):
         with self.assertRaises(ValueError):
             search_public_corpus("보증금", source_type="unknown")
