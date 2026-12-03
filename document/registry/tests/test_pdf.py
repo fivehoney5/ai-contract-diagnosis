@@ -144,7 +144,7 @@ class FailureTest(unittest.TestCase):
     @unittest.skipUnless(FONT, "한글 글꼴 없음")
     def test_not_a_registry(self):
         r = analyze_registry(make_pdf([[("text", "등기부가 아닌 문서입니다")]], header="", issued=""))
-        self.assertParseFailed(r, "찾지 못했습니다")
+        self.assertParseFailed(r, "찾지 못했어요")
 
 
 if __name__ == "__main__":
