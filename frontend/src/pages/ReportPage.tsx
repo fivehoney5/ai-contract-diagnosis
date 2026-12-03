@@ -5,9 +5,9 @@ import { ClauseReviewView } from '../components/ClauseReviewView'
 import { FlagView } from '../components/FlagView'
 import { GradeSeal } from '../components/GradeSeal'
 import { RecheckForm, RecheckResult } from '../components/Recheck'
-import { formatDate, formatDateTime, formatKRW, formatPercent } from '../utils/format'
+import { formatDate, formatDateTime, formatKRW, formatPercent, toneOfLevel, type Tone } from '../utils/format'
 import { PART_LABEL, REASON_LABEL, TERMS_WARNING_LABEL, flagText } from '../utils/labels'
-import type { AnalysisRecord, ClauseReview, DataStatusItem, Grade, SpecialTerms } from '../types/analysis'
+import type { AnalysisRecord, ClauseReview, DataStatusItem, Flag, Grade, SpecialTerms } from '../types/analysis'
 import { NotFoundPage } from './NotFoundPage'
 
 const SUMMARY: Record<Grade, string> = {
@@ -21,6 +21,31 @@ const SUMMARY: Record<Grade, string> = {
 // 서비스가 정한 판정이고, HUG 자료는 선순위 부담률의 참고 출처로만 따로 보여 준다.
 const RATIO_JUDGEMENT = '서비스 판정: 70% 이상~80% 이하 주의, 80% 초과 위험'
 const SENIOR_REFERENCE = '참고: HUG 반환보증 보증료 구간(70%·80%) 및 등기부 확인 안내'
+
+const BAND_LABEL: Record<Tone, string> = { safe: '안전 구간', caution: '주의 구간', danger: '위험 구간', hold: '' }
+
+/**
+ * 비율 숫자의 색은 전체 등급이 아니라 그 비율 자체의 구간으로 정한다.
+ * 신탁등기 등 다른 이유로 등급이 위험이어도 부담률이 70% 미만이면 안전 색이다.
+ * 구간은 등급 모듈이 이미 정한 신호(JEONSE_RATIO_HIGH·SENIOR_BURDEN_HIGH)의 level을 따른다.
+ * 반올림 전 값으로 판정하고, 시세 신뢰도가 낮으면 위험을 주의로 낮추므로 화면에서 70%·80%를 다시 비교하지 않는다.
+ * 신호가 없으면 70% 미만이라 안전.
+ */
+function ratioTone(flags: Flag[], code: string, value: number | null): Tone | null {
+  if (value === null) return null
+  const flag = flags.find((f) => f.code === code)
+  return flag ? toneOfLevel(flag.level) : 'safe'
+}
+
+function RatioValue({ value, tone }: { value: number | null; tone: Tone | null }) {
+  if (value === null) return <dd>계산 못 함</dd>
+  return (
+    <dd className={tone ? `is-${tone}` : undefined}>
+      {formatPercent(value)}
+      {tone && BAND_LABEL[tone] && <span className="visually-hidden"> ({BAND_LABEL[tone]})</span>}
+    </dd>
+  )
+}
 
 export function ReportPage() {
   const { id = '' } = useParams()
@@ -231,12 +256,15 @@ function Report({ record }: { record: AnalysisRecord }) {
                   </div>
                   <div>
                     <dt>전세가율 (보증금 ÷ 시세)</dt>
-                    <dd>{card.jeonse_ratio !== null ? formatPercent(card.jeonse_ratio) : '계산 못 함'}</dd>
+                    <RatioValue value={card.jeonse_ratio} tone={ratioTone(r.flags, 'JEONSE_RATIO_HIGH', card.jeonse_ratio)} />
                     <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                   </div>
                   <div className="is-key">
                     <dt>선순위 부담률 ((선순위 + 보증금) ÷ 시세)</dt>
-                    <dd>{card.senior_burden_ratio !== null ? formatPercent(card.senior_burden_ratio) : '계산 못 함'}</dd>
+                    <RatioValue
+                      value={card.senior_burden_ratio}
+                      tone={ratioTone(r.flags, 'SENIOR_BURDEN_HIGH', card.senior_burden_ratio)}
+                    />
                     <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                     {/* HUG 자료는 선순위 부담률에만 붙는 참고 출처다. 서비스 등급이 HUG 공식 판정으로 읽히지 않게 따로 적는다 */}
                     <dd className="figures__basis figures__basis--ref">{SENIOR_REFERENCE}</dd>
@@ -267,6 +295,7 @@ function Report({ record }: { record: AnalysisRecord }) {
             {reg ? (
               <>
                 <dl className="figures">
+                  {/* 금액에는 따로 정한 구간이 없어 색을 칠하지 않는다. 위험한지는 위 선순위 부담률 색으로 본다 */}
                   <div className="is-key">
                     <dt>선순위 금액 합계</dt>
                     <dd>{reg.senior_amount_total !== null ? formatKRW(reg.senior_amount_total) : '모름'}</dd>
