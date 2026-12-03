@@ -20,6 +20,12 @@ class ExtractedClauseTests(unittest.TestCase):
         self.assertEqual(report["status"], "suggest_example")
         self.assertTrue(report["evidence"][0]["url"].endswith("#page=2"))
 
+    def test_security_interest_suggestions_share_conversational_notice(self):
+        short = review_extracted_clause(terms(SHORT_CLAUSE))
+        missing = review_extracted_clause(terms("관리비는 매달 납부한다."))
+        self.assertEqual(short["suggestion"]["notice"], missing["suggestion"]["notice"])
+        self.assertTrue(short["suggestion"]["notice"].startswith("협의용 예시예요."))
+
     def test_unreadable_and_low_confidence_do_not_make_suggestions(self):
         for sample in (None, {**terms(SHORT_CLAUSE), "warnings": ["LOW_OCR_CONFIDENCE"]}):
             result = review_extracted_clause(sample)
