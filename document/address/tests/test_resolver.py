@@ -232,6 +232,20 @@ class ResolveFailTests(unittest.TestCase):
         r, _ = run("노해로 508", FakeResp(body(items)))
         self.assertFailed(r, ADDRESS_NOT_FOUND)
 
+    def test_partial_name_match_stays_ambiguous(self):
+        # "새노해로"·"새상계동"(가상 입력)의 일부가 후보 이름과 같아도 고르지 않는다
+        road = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        lots = [sanggye("508", "0", "720", "0"), sanggye("506", "0", "720", "6")]
+        for text, items in (("새노해로 508", road), ("새상계동 720", lots)):
+            r, _ = run(text, FakeResp(body(items)))
+            self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_name_and_number_must_match_together(self):
+        # 다른 길 이름 뒤의 번호가 후보 번호와 같아도 고르지 않는다
+        items = [sanggye("508", "0", "720", "0"), sanggye("44", "0", "720", "2", rn="한글비석로218길")]
+        r, _ = run("한글비석로 508", FakeResp(body(items)))
+        self.assertFailed(r, ADDRESS_NOT_FOUND)
+
     def test_exact_match_not_used_when_more_than_page(self):
         items = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
         r, _ = run("노해로 508", FakeResp(body(items, total=40)))

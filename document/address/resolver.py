@@ -38,9 +38,10 @@ _FLOOR_RE = re.compile(r"(?:^|[\s,])(?:지하\s*)?\d+\s*층(?=\s|$)")
 _PAREN_RE = re.compile(r"\([^)]*\)")
 # 검색 결과가 0건이면 "...로 12-3" 또는 "...동 산 12-3"까지만 잘라서 한 번 더 찾는다 (뒤에 붙은 건물명 등 제거)
 _CORE_RE = re.compile(r"^(.*?(?:로|길)\s*\d+(?:-\d+)?|.*?(?:동|리|가)\s*(?:산\s*)?\d+(?:-\d+)?)(?=\s|$)")
-# 검색어 속 건물번호("노해로 508", "...길 12-3")와 지번("상계동 720", "개화동 산 12-3")
-_ROAD_NUM_RE = re.compile(r"(?:로|길)\s*(\d+)(?:-(\d+))?(?=\s|$)")
-_JIBUN_NUM_RE = re.compile(r"(?:동|리|가)\s*(산\s*)?(\d+)(?:-(\d+))?(?=\s|$)")
+# 검색어 속 도로명+건물번호("노해로 508", "동일로218길 12-3")와 법정동+지번("상계동 720", "개화동 산 12-3").
+# 이름은 공백으로 나뉜 한 덩어리 전체를 잡아 "새노해로"가 "노해로"로 읽히지 않게 한다.
+_ROAD_NUM_RE = re.compile(r"(?:^|\s)(\S+?(?:로|길))\s*(\d+)(?:-(\d+))?(?=\s|$)")
+_JIBUN_NUM_RE = re.compile(r"(?:^|\s)(\S+?(?:동|리|가))\s*(산\s*)?(\d+)(?:-(\d+))?(?=\s|$)")
 
 
 def split_unit(text: str) -> tuple[str, str | None, str | None]:
@@ -160,20 +161,19 @@ def _exact_match(j: dict, keyword: str) -> bool:
     """API juso 항목의 도로명+건물번호(본번·부번)나 법정동+지번이 검색어와 정확히 같은지 본다.
 
     "노해로 508"로 찾으면 API가 "노해로 508-2"도 같이 주므로, 번호까지 같은 후보만 남기려고 쓴다.
+    이름과 번호를 한 쌍으로 비교한다 (이름이 부분만 같으면 일치로 보지 않음).
     """
-    text = _compact(keyword)
-    road = _compact(j.get("rn"))
-    if road and road in text:
-        num = (_int(j.get("buldMnnm")), _int(j.get("buldSlno")) or 0)
+    road = (_compact(j.get("rn")), _int(j.get("buldMnnm")), _int(j.get("buldSlno")) or 0)
+    if road[0]:
         for m in _ROAD_NUM_RE.finditer(keyword):
-            if (int(m.group(1)), int(m.group(2) or 0)) == num:
+            if (m.group(1), int(m.group(2)), int(m.group(3) or 0)) == road:
                 return True
     area = _compact(j.get("liNm")) or _compact(j.get("emdNm"))
-    if area and area in text:
-        lot = ("1" if str(j.get("mtYn", "0")).strip() == "1" else "0",
-               _int(j.get("lnbrMnnm")), _int(j.get("lnbrSlno")) or 0)
+    lot = (area, "1" if str(j.get("mtYn", "0")).strip() == "1" else "0",
+           _int(j.get("lnbrMnnm")), _int(j.get("lnbrSlno")) or 0)
+    if area:
         for m in _JIBUN_NUM_RE.finditer(keyword):
-            if ("1" if m.group(1) else "0", int(m.group(2)), int(m.group(3) or 0)) == lot:
+            if (m.group(1), "1" if m.group(2) else "0", int(m.group(3)), int(m.group(4) or 0)) == lot:
                 return True
     return False
 
