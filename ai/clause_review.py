@@ -116,7 +116,13 @@ def review_extracted_clause(special_terms, *, retrieve=None):
             "evidence": [],
         }
     if not related:
-        return _review_required("읽은 특약에서 담보권 설정 제한 문구를 찾지 못했어요. 계약서 원본을 확인해 주세요.")
+        demo = review_demo_clause("balance_only")
+        return {
+            "status": "suggest_example",
+            "description": "읽은 특약에서 담보권 설정 제한 문구를 찾지 못했어요. 계약서 원본을 확인해 주세요.",
+            "suggestion": {**demo["suggestion"], "label": "담보권 설정 제한 추가 예시"},
+            "evidence": (evidence_for("security_interest", retrieve) if retrieve is not None else []) or demo["evidence"],
+        }
     return _review_required()
 
 
