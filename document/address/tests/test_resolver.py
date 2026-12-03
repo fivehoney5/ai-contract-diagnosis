@@ -18,6 +18,7 @@ from document.address import (
     to_price_args,
 )
 from document.address import juso_client
+from document.address.resolver import ADDRESS_API_UNAVAILABLE_MSG, ADDRESS_PARSE_FAILED_MSG
 
 
 def juso(adm="1168010100", mt="0", bun="123", ji="0", emd="역삼동", bd="테스트빌딩",
@@ -259,11 +260,20 @@ class ResolveFailTests(unittest.TestCase):
     def test_keyword_error_is_not_found(self):
         r, _ = run("서울", FakeResp(body([], code="E0006", msg="주소를 상세히 입력해 주시기 바랍니다.")))
         self.assertFailed(r, ADDRESS_NOT_FOUND)
-        self.assertIn("E0006", r["reason"])
+        self.assertNotIn("E0006", r["reason"])
+        self.assertIn("상세히 입력", r["reason"])
+        self.assertIn("E0006", r["reason_detail"])
+
+    def assertUserMessage(self, r, message):
+        # 화면에는 사용자용 문장만, 원문 오류는 reason_detail에만
+        self.assertEqual(r["reason"], message)
+        self.assertTrue(r["reason_detail"])
 
     def test_bad_key_is_api_unavailable(self):
         r, _ = run("테헤란로 152", FakeResp(body([], code="E0001", msg="승인되지 않은 KEY 입니다.")))
         self.assertFailed(r, API_UNAVAILABLE)
+        self.assertUserMessage(r, ADDRESS_API_UNAVAILABLE_MSG)
+        self.assertIn("E0001", r["reason_detail"])
 
     def test_system_error_is_api_unavailable(self):
         r, _ = run("테헤란로 152", FakeResp(body([], code="-999", msg="시스템에러")))
@@ -275,6 +285,8 @@ class ResolveFailTests(unittest.TestCase):
         self.assertFailed(r, API_UNAVAILABLE)
         self.assertEqual(len(s.calls), 2)
         self.assertNotIn("SECRET", r["reason"])
+        self.assertNotIn("SECRET", r["reason_detail"])
+        self.assertUserMessage(r, ADDRESS_API_UNAVAILABLE_MSG)
 
     def test_network_error_then_success(self):
         r, s = run("테헤란로 152", requests.Timeout(), FakeResp(body([juso()])))
@@ -288,6 +300,7 @@ class ResolveFailTests(unittest.TestCase):
     def test_bad_json_is_parse_failed(self):
         r, _ = run("테헤란로 152", FakeResp(bad_json=True))
         self.assertFailed(r, PARSE_FAILED)
+        self.assertUserMessage(r, ADDRESS_PARSE_FAILED_MSG)
 
     def test_missing_common_is_parse_failed(self):
         r, _ = run("테헤란로 152", FakeResp({"foo": 1}))
@@ -296,11 +309,21 @@ class ResolveFailTests(unittest.TestCase):
     def test_bad_adm_code_is_parse_failed(self):
         r, _ = run("테헤란로 152", FakeResp(body([juso(adm="1168")])))
         self.assertFailed(r, PARSE_FAILED)
+        self.assertUserMessage(r, ADDRESS_PARSE_FAILED_MSG)
+        self.assertIn("admCd", r["reason_detail"])
 
     def test_missing_key_is_api_unavailable(self):
         with mock.patch.object(juso_client, "load_dotenv"), mock.patch.dict("os.environ", {}, clear=True):
             r = resolve_address("테헤란로 152", session=FakeSession())
         self.assertFailed(r, API_UNAVAILABLE)
+        self.assertUserMessage(r, ADDRESS_API_UNAVAILABLE_MSG)
+        self.assertNotIn(".env", r["reason"])
+        self.assertIn("JUSO_API_KEY", r["reason_detail"])
+
+    def test_not_found_has_no_detail(self):
+        r, _ = run("없는로 99999", FakeResp(body([])))
+        self.assertIn("일치하는 주소가 없습니다", r["reason"])
+        self.assertIsNone(r["reason_detail"])
 
 
 class SplitUnitTests(unittest.TestCase):

@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import logging
 import re
 
 from ..api_cache import DATA_SOURCE_STALE, cached_call, default_cache, summarize_events, track_cache_usage
@@ -22,7 +23,12 @@ ADDRESS_NOT_FOUND = "ADDRESS_NOT_FOUND"
 API_UNAVAILABLE = "API_UNAVAILABLE"
 PARSE_FAILED = "PARSE_FAILED"
 
+log = logging.getLogger(__name__)
+
 SOURCE = "행정안전부 도로명주소 검색 API (juso.go.kr)"
+# 주소 API 조회 실패 시 화면에 보여 줄 문장 (원문 오류는 reason_detail과 로그에만. 시세 모듈과 같은 방식)
+ADDRESS_API_UNAVAILABLE_MSG = "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요."
+ADDRESS_PARSE_FAILED_MSG = "주소 확인 서비스에서 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."
 MAX_CANDIDATES = 5
 
 CACHE_NAMESPACE = "juso"
@@ -187,11 +193,13 @@ def _candidate(addr: dict) -> dict:
     return {k: addr[k] for k in keys}
 
 
-def _result(status, reason_code=None, reason=None, address=None, candidates=None, notes=None, input_text=""):
+def _result(status, reason_code=None, reason=None, address=None, candidates=None, notes=None, input_text="",
+            reason_detail=None):
     return {
         "status": status,  # "ok" 또는 "failed"
         "reason_code": reason_code,
-        "reason": reason,
+        "reason": reason,  # 화면에 보여 줄 문장
+        "reason_detail": reason_detail,  # 원문 오류(로그·디버그용). 화면에 쓰지 않음
         "input": input_text,
         "address": address,
         "candidates": candidates or [],
@@ -262,11 +270,14 @@ def resolve_address(
         if source == DATA_SOURCE_STALE:
             notes.append(cache_note.replace("공공 API", "도로명주소 API"))
     except JusoKeywordError as e:
-        return _result("failed", ADDRESS_NOT_FOUND, f"주소 검색어 오류: {e.message} ({e.code})", input_text=original)
+        return _result("failed", ADDRESS_NOT_FOUND, f"주소를 다시 확인해 주세요: {e.message}", input_text=original,
+                       reason_detail=f"도로명주소 API 검색어 오류 {e.code}: {e.message}")
     except JusoParseError as e:
-        return _result("failed", PARSE_FAILED, str(e), input_text=original)
+        log.warning("주소 조회 실패 (PARSE_FAILED): %s", e)
+        return _result("failed", PARSE_FAILED, ADDRESS_PARSE_FAILED_MSG, input_text=original, reason_detail=str(e))
     except JusoApiError as e:
-        return _result("failed", API_UNAVAILABLE, str(e), input_text=original)
+        log.warning("주소 조회 실패 (API_UNAVAILABLE): %s", e)
+        return _result("failed", API_UNAVAILABLE, ADDRESS_API_UNAVAILABLE_MSG, input_text=original, reason_detail=str(e))
 
     if total == 0 or not juso:
         return _result("failed", ADDRESS_NOT_FOUND, "일치하는 주소가 없습니다 (도로명+건물번호 또는 동+지번으로 입력)", input_text=original)
@@ -274,7 +285,9 @@ def resolve_address(
     try:
         addrs = [juso_to_address(j) for j in juso]
     except (ValueError, TypeError) as e:
-        return _result("failed", PARSE_FAILED, f"도로명주소 API 응답 값이 이상합니다: {e}", input_text=original)
+        log.warning("주소 조회 실패 (PARSE_FAILED): 응답 값 이상 %s", e)
+        return _result("failed", PARSE_FAILED, ADDRESS_PARSE_FAILED_MSG, input_text=original,
+                       reason_detail=f"도로명주소 API 응답 값이 이상합니다: {e}")
 
     lots: dict[tuple, list[dict]] = {}
     for a in addrs:

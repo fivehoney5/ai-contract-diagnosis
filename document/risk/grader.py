@@ -282,7 +282,10 @@ def _price_status(price: dict | None, address: dict | None) -> dict:
         return dict(price["data_status_item"])
     if address is not None and address.get("status") != "ok":
         # 주소를 못 찾아 시세 조회를 못 한 경우: 주소 실패 코드를 그대로 쓴다
-        return _status("price", "failed", address.get("reason_code"), address.get("reason"))
+        item = _status("price", "failed", address.get("reason_code"), address.get("reason"))
+        if address.get("reason_detail"):  # 원문 오류(로그·디버그용). 화면에는 reason만 쓴다
+            item["reason_detail"] = address["reason_detail"]
+        return item
     return _status("price", "not_provided")
 
 
