@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useLocation, useNavigate } from 'react-router'
 import { createAnalysis } from '../api'
 import { DropZone } from '../components/DropZone'
 import { ProgressSteps } from '../components/ProgressSteps'
 import { checkFiles } from '../utils/files'
 import { formatKRW } from '../utils/format'
-import type { HousingType } from '../types/analysis'
+import type { HousingType, InputSummary } from '../types/analysis'
 
 // backend/app/services/analysis_engine.py의 실제 처리 순서
 const STEPS = [
@@ -19,16 +19,22 @@ const STEPS = [
 const HOUSING_TYPES: HousingType[] = ['연립다세대', '오피스텔', '아파트']
 
 export function UploadPage() {
+  const location = useLocation()
+  const correction = (location.state as { correction?: InputSummary } | null)?.correction
+  return <UploadForm key={location.key} correction={correction} />
+}
+
+function UploadForm({ correction }: { correction?: InputSummary }) {
   const navigate = useNavigate()
   const [registry, setRegistry] = useState<File[]>([])
   const [contract, setContract] = useState<File[]>([])
-  const [address, setAddress] = useState('')
-  const [housingType, setHousingType] = useState<HousingType>('연립다세대')
-  const [depositMan, setDepositMan] = useState('')
-  const [area, setArea] = useState('')
-  const [dong, setDong] = useState('')
-  const [ho, setHo] = useState('')
-  const [otherMan, setOtherMan] = useState('')
+  const [address, setAddress] = useState(correction?.address ?? '')
+  const [housingType, setHousingType] = useState<HousingType>(correction?.property_type ?? '연립다세대')
+  const [depositMan, setDepositMan] = useState(correction ? String(correction.deposit / 10_000) : '')
+  const [area, setArea] = useState(correction?.area_m2?.toString() ?? '')
+  const [dong, setDong] = useState(correction?.dong_nm ?? '')
+  const [ho, setHo] = useState(correction?.ho_nm ?? '')
+  const [otherMan, setOtherMan] = useState(correction?.other_tenant_deposits == null ? '' : String(correction.other_tenant_deposits / 10_000))
   const [sending, setSending] = useState(false)
   const [finished, setFinished] = useState(false)
   const [error, setError] = useState('')
@@ -97,7 +103,8 @@ export function UploadPage() {
   return (
     <div className="upload">
       <section className="upload__intro">
-        <h1>계약서에 도장 찍기 전에, 서류부터 같이 읽어요</h1>
+        <h1>{correction ? '분석 입력값 고치기' : '계약서에 도장 찍기 전에, 서류부터 같이 읽어요'}</h1>
+        {correction && <p>원본 서류와 입력값을 비교해 고쳐 주세요. 다시 확인할 등기부와 계약서도 함께 올려 주세요.</p>}
         <p className="lede">
           등기부등본과 계약서를 올리면 선순위 권리, 시세 대비 보증금 비율, 특약을 살펴 위험 신호와 등급을 알려
           드려요.
