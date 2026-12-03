@@ -61,7 +61,7 @@ def check_model(key, model, timeout, *, post=None):
         diagnostics["finish_reason"] == "STOP" and valid_ids
         and set(plan) == {"evidence_ids", "template_id"} and plan["template_id"] is None
         and shown_ids[:len(ids)] == ids
-        and all(evidence[item] in card["description"] for item in ids)
+        and evidence[ids[0]] in card["description"]
     )
     return {
         **diagnostics, "passed": bool(accepted), "accepted_public_ids": ids if accepted else [],

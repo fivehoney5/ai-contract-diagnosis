@@ -63,6 +63,22 @@ class RuntimeRagTests(unittest.TestCase):
         )
         self.assertEqual(invalid, enrich_analysis_result(original, retrieve=make_retriever()))
 
+    def test_trust_description_uses_only_primary_selected_summary(self):
+        original = analysis("특약 예시")
+        retrieve = make_retriever()
+        baseline = enrich_analysis_result(original, retrieve=retrieve)["report_cards"][2]
+        first, second = (entry["id"] for entry in baseline["evidence"][:2])
+        for ids in ([first, second], [second, first]):
+            with self.subTest(ids=ids):
+                report = enrich_analysis_result(
+                    original, retrieve=retrieve,
+                    compose=lambda _: {"evidence_ids": ids, "template_id": None},
+                )["report_cards"][2]
+                self.assertEqual([entry["id"] for entry in report["evidence"][:2]], ids)
+                self.assertCountEqual(report["evidence"], baseline["evidence"])
+                self.assertIn(report["evidence"][0]["summary"], report["description"])
+                self.assertNotIn(report["evidence"][1]["summary"], report["description"])
+
     def test_extra_risk_cards_attach_only_their_own_public_sources(self):
         original = analysis("특약 예시")
         expected = {

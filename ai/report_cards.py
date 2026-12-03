@@ -66,8 +66,11 @@ def build_registry_card(flag, evidence):
     }
 
 
+TRUST_DESCRIPTION = "분석한 등기부에서 신탁등기가 확인됐어요."
+
+
 def build_trust_card(flag, evidence, select_explanation=None):
-    description = "분석한 등기부에서 신탁등기가 확인됐어요."
+    description = TRUST_DESCRIPTION
     evidence = rank_trust_evidence(evidence, select_explanation)
     if evidence:
         description += f" {evidence[0]['summary']}"
@@ -136,7 +139,9 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             if trust_guides is None and retrieve is not None:
                 evidence.extend(evidence_for("trust", retrieve))
             card = build_trust_card(flag, evidence, select_explanation if compose is None else None)
-            cards.append(apply_grounded_draft(card, topic="trust", compose=compose))
+            cards.append(apply_grounded_draft(
+                card, topic="trust", compose=compose, primary_summary_base=TRUST_DESCRIPTION,
+            ))
         elif code == "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED":
             cards.append({
                 "code": code,
