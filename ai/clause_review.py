@@ -125,7 +125,11 @@ def review_extracted_clause(special_terms, *, retrieve=None):
         return {
             "status": "suggest_example",
             "description": description,
-            "suggestion": {**demo["suggestion"], "label": "담보권 설정 제한 추가 예시"},
+            "suggestion": {
+                **demo["suggestion"],
+                "label": "담보권 설정 제한 추가 예시",
+                "notice": "협의용 예시예요. 계약 원문과 담보권 설정 제한 기간을 중개사 또는 법률 전문가와 함께 확인하세요.",
+            },
             "evidence": evidence,
         }
     return _review_required()
