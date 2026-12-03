@@ -348,11 +348,11 @@ def estimate_from_trades(
     if not in_dong and bulk_in_dong:
         return no_price(
             ONLY_BULK_TRADES,
-            f"'{dong}' 거래 {len(bulk_in_dong)}건이 모두 여러 채를 한꺼번에 사고판 거래라, 시세 계산에서 뺐어요.",
+            f"'{dong}' 거래 {len(bulk_in_dong)}건이 모두 일괄거래 가능성이 있거나 법인 간 직거래로 분류돼, 시세 계산에서 뺐어요.",
         )
 
     if not trades:
-        bulk_note = f"(여러 채를 한꺼번에 사고판 {len(bulk)}건은 뺐어요)" if bulk else ""
+        bulk_note = f"(일괄거래 가능성이 있거나 법인 간 직거래로 분류한 {len(bulk)}건은 뺐어요)" if bulk else ""
         return no_price(
             NO_TRADES_IN_REGION,
             f"{region_desc}에서 최근({start}-{end}) 매매된 기록이 없어 시세를 계산하지 못했어요{bulk_note}.",
@@ -387,7 +387,7 @@ def estimate_from_trades(
     #   - 건축년도 모름        -> 신축인지 알 수 없어 확인 불가 (BUILD_YEAR_UNKNOWN)
     if match == MATCH_NOT_FOUND or (match != MATCH_AMBIGUOUS and not bld_trades):
         if bld_all:
-            why = f"'{building}' 거래 {len(bld_all)}건은 모두 여러 채를 한꺼번에 사고판 거래예요"
+            why = f"'{building}' 거래 {len(bld_all)}건은 모두 일괄거래 가능성이 있거나 법인 간 직거래로 분류돼 뺐어요"
         elif building.strip():
             why = f"{start}-{end}에 '{dong}' '{building}' 매매 기록이 없어요"
         else:
@@ -401,7 +401,7 @@ def estimate_from_trades(
         if is_new:
             return no_price(
                 NO_BUILDING_TRADES,
-                f"지은 지 {NEW_BUILDING_YEARS}년이 안 된 새 건물({target_year}년)인데 같은 건물 매매 기록이 없어, "
+                f"준공 연도 기준 {NEW_BUILDING_YEARS}년 이내인 새 건물({target_year}년)인데 같은 건물 매매 기록이 없어, "
                 f"시세를 계산하지 못했어요 ({why}).",
                 building_match=match,
                 build_year=target_year,

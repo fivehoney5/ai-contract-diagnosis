@@ -107,7 +107,7 @@ class FailedExampleTests(unittest.TestCase):
         item = self.r["data_status_item"]
         self.assertEqual(item["status"], "failed")
         self.assertEqual(item["reason_code"], NO_TRADES)
-        self.assertTrue(item["reason"].startswith("지은 지 3년이 안 된 새 건물"))
+        self.assertTrue(item["reason"].startswith("준공 연도 기준 3년 이내인 새 건물"))
         self.assertEqual(self.r["detail"]["reason_code"], "NO_BUILDING_TRADES")
 
     def test_price_card_nulls_match_example(self):
