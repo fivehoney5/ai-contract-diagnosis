@@ -39,13 +39,13 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
     grade = {"before": before.get("grade"), "after": after.get("grade")}
     if _registry_status(before) != "ok":
         return {"status": "no_baseline", "changed": None, "alert": None, "grade": grade,
-                "summary": ["처음 분석에 읽은 등기부가 없어 비교하지 못했습니다. 새 등기부 기준 결과만 확인해 주세요."]}
+                "summary": ["처음 분석에 읽은 등기부가 없어 비교하지 못했어요. 새 등기부 기준 결과만 확인해 주세요."]}
     if _registry_status(after) != "ok":
         return {"status": "failed", "changed": None, "alert": None, "grade": grade,
-                "summary": ["새로 올린 등기부를 읽지 못해 비교하지 못했습니다. 더 선명한 사진이나 PDF 원본을 올려 주세요."]}
+                "summary": ["새로 올린 등기부를 읽지 못해 비교하지 못했어요. 더 선명한 사진이나 PDF 원본을 올려 주세요."]}
     if _has_flag(after, ADDRESS_MISMATCH) and not _has_flag(before, ADDRESS_MISMATCH):
         return {"status": "address_mismatch", "changed": None, "alert": None, "grade": grade,
-                "summary": ["새로 올린 등기부의 주소가 입력한 주소와 달라요. 다른 집 등기부일 수 있어 비교하지 않았습니다. "
+                "summary": ["새로 올린 등기부의 주소가 입력한 주소와 달라요. 다른 집 등기부일 수 있어 비교하지 않았어요. "
                             "같은 집 등기부인지 확인하고 다시 올려 주세요."]}
 
     reg_b, reg_a = before.get("registry_summary") or {}, after.get("registry_summary") or {}
@@ -102,7 +102,7 @@ def compare_results(before: dict, after: dict) -> dict[str, Any]:
     for f in flags_removed:
         summary.append(f"사라진 신호: {f['title']}")
     if not changed:
-        summary.append("처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다.")
+        summary.append("처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았어요.")
     elif alert:
         summary.append("잔금을 보내기 전에 바뀐 내용을 최신 등기부 원본에서 확인하세요.")
         if senior_up or count_up:
