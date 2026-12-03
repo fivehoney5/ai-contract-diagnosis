@@ -235,6 +235,10 @@ __marimo__/
 /data/private/
 /data/local/
 
+# Local RAG answer evaluation output
+/backend/rag-eval-*.json
+/backend/new-tenant-condition-results.json
+
 # Local frontend dependencies
 node_modules/
 
