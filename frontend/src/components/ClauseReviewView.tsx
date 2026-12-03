@@ -53,8 +53,8 @@ export function ClauseReviewView({ review }: { review: ClauseReview }) {
       )}
 
       {review.evidence.length > 0 && (
-        <div className="flag__evidence">
-          <h4>참고한 공개 자료</h4>
+        <details className="flag__source">
+          <summary>특약 근거 더 보기</summary>
           <ul className="evidence">
             {review.evidence.map((e) => (
               <li key={e.id}>
@@ -68,7 +68,7 @@ export function ClauseReviewView({ review }: { review: ClauseReview }) {
               </li>
             ))}
           </ul>
-        </div>
+        </details>
       )}
       <p className="side-note">등급이나 위험 신호에는 반영하지 않은 참고용 검토예요.</p>
     </div>
