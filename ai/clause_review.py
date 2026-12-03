@@ -10,6 +10,10 @@ from .runtime_retrieval import evidence_for
 SHORT_CLAUSE = "임대인은 잔금 지급일까지 임차주택에 저당권 등 담보권을 설정하지 않는다."
 COVERED_CLAUSE = "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다."
 RELATED = re.compile(r"담보|저당권|근저당")
+TAX_DISCLOSURE_WAIVER = re.compile(
+    r"임대인은(?:국세및지방세|국세·지방세|국세|지방세)?(?:납세|완납)증명서(?:를|의제시를)"
+    r"(?:제시하지않는다|제출하지않는다|생략한다)"
+)
 DEPOSIT_RETURN = re.compile(r"보증금[^.!?]*(?:반환|돌려)")
 RETURN_DEFERRAL = re.compile(
     r"(?:새(?:로운)?|다음)(?:임차인|세입자)[^.!?]*(?:때|뒤|후)[^.!?]*(?:반환|돌려)"
@@ -96,6 +100,27 @@ def review_extracted_clause(special_terms, *, retrieve=None):
                     "임대인은 새 임차인의 계약 체결이나 입주를 보증금 반환의 조건으로 삼지 않는다."
                 ),
                 "notice": "협의용 예시예요. 계약 원문과 반환 조건을 중개사 또는 법률 전문가와 함께 확인하세요.",
+            },
+            "evidence": evidence,
+        }
+
+    if any(TAX_DISCLOSURE_WAIVER.fullmatch(text) for text in clauses):
+        description = "임대인의 납세증명서 제시를 생략한다는 표현이 있어요. 계약 원본과 미납세금 확인 방법을 함께 확인해 주세요."
+        evidence = resolve_evidence({
+            "law:001248:제3조의7": (
+                "임대인은 계약을 체결할 때 국세·지방세 납세증명서를 제시해야 해요. "
+                "계약 전에 미납국세와 미납지방세 열람에 각각 동의하면 제시를 대신할 수 있어요."
+            ),
+        })
+        if not evidence:
+            return _review_required(description)
+        return {
+            "status": "suggest_example",
+            "description": description,
+            "suggestion": {
+                "label": "납세증명서 확인 특약 수정 예시",
+                "text": "임대인은 계약 체결 시 국세·지방세 납세증명서를 임차인에게 제시한다. 계약 체결 전에 임대인이 미납국세와 미납지방세 열람에 각각 동의한 경우 그 동의로 제시를 대신할 수 있다.",
+                "notice": "협의용 예시예요. 계약 원문과 확인 방법을 중개사 또는 법률 전문가와 함께 확인하세요.",
             },
             "evidence": evidence,
         }
