@@ -31,7 +31,6 @@ class ExtractedClauseTests(unittest.TestCase):
             terms(SHORT_CLAUSE, base=[COVERED_CLAUSE]),
             terms(SHORT_CLAUSE + " 단, 임대인이 요청하면 예외로 한다."),
             terms(),
-            terms("관리비는 매달 납부한다."),
         ):
             result = review_extracted_clause(sample)
             self.assertEqual(result["status"], "review_required")
@@ -77,7 +76,13 @@ class ExtractedClauseTests(unittest.TestCase):
         sample["custom_terms"] = [{"text": SHORT_CLAUSE}]
         self.assertEqual(review_extracted_clause(sample)["status"], "review_required")
 
-    def test_unrelated_text_has_distinct_message_without_new_api_status(self):
-        result = review_extracted_clause(terms("관리비는 매달 납부한다."))
-        self.assertEqual(result["status"], "review_required")
-        self.assertIn("찾지 못했어요", result["description"])
+    def test_missing_security_interest_clause_suggests_an_addition(self):
+        empty = terms()
+        empty["section_status"]["custom_terms"] = "empty"
+        for sample in (empty, terms("관리비는 매달 납부한다.")):
+            with self.subTest(sample=sample):
+                result = review_extracted_clause(sample)
+                self.assertEqual(result["status"], "suggest_example")
+                self.assertIn("찾지 못했어요", result["description"])
+                self.assertEqual(result["suggestion"]["text"], COVERED_CLAUSE)
+                self.assertTrue(result["evidence"])
