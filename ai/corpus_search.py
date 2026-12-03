@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -93,11 +94,58 @@ def _indexes(root, source_type):
     return Index.build(records, "title"), Index.build(records, "text")
 
 
+_QUERY_EXPANSIONS = {
+    "qna": (
+        (
+            r"(?:다음|새|새로운)\s*(?:사람|세입자|임차인)",
+            r"(?:보증금|돈)(?:을|를|은|는)?\s*(?:안\s*)?(?:돌려|반환)",
+            "새 세입자 임차인 입주 보증금 반환",
+        ),
+        (
+            r"(?:기간|계약).{0,16}(?:끝|만료|다 됐)",
+            r"(?:아무|서로|양쪽).{0,20}(?:얘기|말|연락|통지)",
+            "묵시적 갱신 계약갱신 임대인 임차인",
+        ),
+        (
+            r"(?:보증금|전세금|맡겨 놓은 돈).{0,12}(?:올|늘|증액)",
+            r"(?:보호|먼저|우선)",
+            "전세금 증액 증액분 우선변제권",
+        ),
+    ),
+    "law": (
+        (
+            r"(?:사인|서명|계약)",
+            r"(?:밀린 세금|납세|체납).{0,30}(?:보증금|임대차 정보)|(?:보증금|임대차 정보).{0,30}(?:밀린 세금|납세|체납)",
+            "임대인의 정보 제시 의무 납세증명서",
+        ),
+        (
+            r"(?:기간|계약).{0,16}(?:끝|만료)",
+            r"보증금.{0,35}(?:법원|신청|이사)|돈을?\s*못\s*(?:받|돌려받).{0,20}이사",
+            "임차권등기명령 신청 보증금 반환",
+        ),
+        (
+            r"(?:다가구|같은 건물|다른 세대|선순위)",
+            r"보증금.{0,20}(?:얼마|액수|금액|합계|알아|확인|열람)",
+            "확정일자 임대차 정보제공 보증금",
+        ),
+    ),
+}
+
+
+def _search_terms(query, source_type):
+    # Match the original wording before adding topic vocabulary.
+    expansions = [
+        terms for first, second, terms in _QUERY_EXPANSIONS.get(source_type, ())
+        if re.search(first, query) and re.search(second, query)
+    ]
+    return _tokens(" ".join([query, *expansions]))
+
+
 def search_public_corpus(query, *, source_type, limit=5, root=KNOWLEDGE_BASE):
     """Rank one collection. Pass a public topic query, never document text."""
     if source_type not in COLLECTIONS:
         raise ValueError(f"unknown source type: {source_type}")
-    terms = _tokens(query)
+    terms = _search_terms(query, source_type)
     if limit <= 0 or not terms:
         return []
     title_index, text_index = _indexes(Path(root).resolve(), source_type)

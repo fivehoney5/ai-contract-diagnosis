@@ -26,4 +26,24 @@ PR #74 리뷰에서 `dce025d`의 `new-tenant-condition` 한 문항을 `gemini-3.
 - Gemini 단독은 보증금 반환에 관한 답변을 냈고 출처를 인용하지 않았습니다.
 - RAG는 BM25가 `qna:2465`, `qna:2461`, `qna:2481`을 반환하고 기대 출처 `qna:2464`를 놓쳐, 주어진 자료에서 답을 찾을 수 없다고 응답했습니다.
 
-이 기록은 한 문항의 검색 누락을 보여줍니다. 답변의 법률적 정확성이나 전체 비교 성능은 별도로 평가합니다.
+위 실제 Gemini 실행은 `dce025d` 기준입니다. #80의 BM25로 같은 질문을 검색만 다시 실행했을 때 기대 출처 `qna:2464`가 1위에 나왔습니다. 수정 후 Gemini 답변은 아직 재측정하지 않았습니다. 답변의 법률적 정확성이나 전체 비교 성능은 별도로 평가합니다.
+
+## 검색기 비교
+
+Gemini를 호출하지 않고 같은 문항의 상위 3개 출처를 비교할 수 있습니다.
+
+```text
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --retrieval-only
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --retrieval hybrid --retrieval-only
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --retrieval rerank --retrieval-only
+```
+
+하이브리드와 리랭킹은 [로컬 BGE 모델 준비](hybrid-search.md)가 필요합니다. 평가 명령은 모델이 없으면 오류를 표시합니다. 시연 서버의 기존 BM25 대체 동작과 달리 평가 결과에 다른 검색기가 사용된 것처럼 기록되는 일을 막습니다. `--retrieval-only`를 빼면 같은 검색기로 Gemini 답변까지 수집합니다.
+
+추가 질문 8건도 같은 도구로 검색과 답변을 평가할 수 있습니다. 백엔드 폴더에서 실행합니다.
+
+```text
+python -m app.services.evaluate_rag_answers --cases ../ai/eval/retrieval_followup_cases.json --retrieval-only --out rag-eval-followup.json
+```
+
+`--retrieval-only`를 빼면 이 질문 세트로 Gemini 단독과 RAG 답변도 비교합니다. 실제 검색 결과 요약은 [후속 평가 기록](eval/retrieval-followup.md)을 참고하세요.
