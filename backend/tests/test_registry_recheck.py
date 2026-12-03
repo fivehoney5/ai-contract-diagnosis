@@ -52,7 +52,7 @@ def test_new_mortgage_and_seizure_raise_alert():
 def test_no_change_and_only_outdated_flag_gone():
     same = compare_results(BEFORE, BEFORE)
     assert same["changed"] is False and same["alert"] is False
-    assert same["summary"] == ["처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다."]
+    assert same["summary"] == ["처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았어요."]
 
     fresh = compare_results(BEFORE, result("주의", flags=[("JEONSE_RIGHT_EXISTS", "주의")]))
     assert fresh["changed"] is True and fresh["alert"] is False  # 발급일 신호만 사라짐: 경고 아님
@@ -102,7 +102,7 @@ def test_owner_change_raises_alert():
     c_old = compare_results(old, BEFORE)
     assert c_old["ownership"]["changed"] is False  # 예전 결과(칸 없음)는 바뀐 것으로 안 봄
     # "바뀐 것 없음"이 소유자까지 확인한 뜻으로 읽히지 않게 따로 안내 (준석님 #49 재리뷰 참고 의견)
-    assert c_old["summary"][0] == "처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다."
+    assert c_old["summary"][0] == "처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았어요."
     assert c_old["summary"][-1].startswith("처음 분석에는 소유자 정보가 없어 소유자 변경은 확인하지 못했어요.")
     assert not any("소유자 정보가 없어" in s for s in compare_results(BEFORE, BEFORE)["summary"])  # 요즘 분석은 안 붙음
 
