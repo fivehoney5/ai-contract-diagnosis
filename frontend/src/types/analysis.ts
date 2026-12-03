@@ -64,6 +64,11 @@ export interface Flag {
   value: number | null
   threshold: number | null
   source: string
+  /**
+   * 왜 위험한지 쉬운 한 문장(해요체, PR #69). 등급 모듈이 마지막에 붙인다.
+   * 이 기능 전에 한 분석이거나 문장표에 없는 새 코드면 없음(null)
+   */
+  message?: string | null
 }
 
 export type SectionStatus = 'read' | 'empty' | 'failed'

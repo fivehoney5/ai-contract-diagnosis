@@ -1682,10 +1682,26 @@ a {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.flag__message {
+  font-weight: 500;
+}
+/* 계산 근거(source)는 접어 두고 「더 보기」로 연다 */
 .flag__source {
   margin-top: var(--space-3);
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.flag__source summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--ink-2);
+  width: fit-content;
+}
+.flag__source summary:hover {
+  color: var(--ink);
+}
+.flag__source p {
+  margin-top: var(--space-2);
 }
 .flag__source cite {
   font-style: normal;
