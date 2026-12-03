@@ -330,7 +330,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
             raise RegistryReadError("사진에서 순위번호 일부를 읽지 못해 빠진 줄이 있을 수 있어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
     if not any(r.section in ("gap", "eul", "title") for r in rows):
-        raise RegistryReadError("사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 더 밝고 반듯하게 찍어 주세요.")
+        raise RegistryReadError("스캔본·사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 더 밝고 반듯하게 찍어 주세요.")
     score = round(sum(scores) / len(scores), 4) if scores else None
     return RegistryDocument(rows, header_text, issued_text, len(images)), score
 

@@ -67,5 +67,6 @@ class PublicEvidenceTests(unittest.TestCase):
         card, = result["report_cards"]
         self.assertEqual(card["evidence"], [])
         self.assertTrue(card["actions"])
-        self.assertEqual(result["clause_review"]["status"], "suggest_example")
+        self.assertEqual(result["clause_review"]["status"], "review_required")
+        self.assertIsNone(result["clause_review"]["suggestion"])
         self.assertEqual(result["clause_review"]["evidence"], [])

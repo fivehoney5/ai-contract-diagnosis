@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { ClauseReview } from '../types/analysis'
 
 const STATUS: Record<ClauseReview['status'], { tag: string; tone: string }> = {
-  suggest_example: { tag: '바꿔 볼 문구 있음', tone: 'caution' },
+  suggest_example: { tag: '검토할 예시 문구 있음', tone: 'caution' },
   example_matched: { tag: '예시 문구와 일치', tone: 'safe' },
   review_required: { tag: '원본 확인 필요', tone: 'hold' },
   unreadable: { tag: '읽지 못함', tone: 'hold' },

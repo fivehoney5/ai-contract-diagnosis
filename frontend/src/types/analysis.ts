@@ -104,7 +104,7 @@ export interface CardEvidence {
 }
 
 /**
- * 담보권 제한 특약 검토 (ai/clause_review.py, PR #29). 등급·신호에는 반영하지 않는 안내.
+ * 담보권 제한·보증금 반환 지연 특약 검토 (ai/clause_review.py). 등급·신호에는 반영하지 않는 안내.
  * suggest_example: 검토용 예시 문구 제공, example_matched: 확인한 예시 문구와 일치,
  * review_required: 원본 확인 필요, unreadable: 추출 실패 또는 OCR 신뢰도 낮음
  */

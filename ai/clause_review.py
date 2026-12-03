@@ -79,12 +79,16 @@ def review_extracted_clause(special_terms, *, retrieve=None):
             clauses.append(text)
 
     if any(_mentions_return_deferral(text) for text in clauses):
+        description = (
+            "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
+            "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
+        )
+        evidence = (evidence_for("return_delay", retrieve) if retrieve is not None else []) or resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
+        if not evidence:
+            return _review_required(description)
         return {
             "status": "suggest_example",
-            "description": (
-                "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
-                "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
-            ),
+            "description": description,
             "suggestion": {
                 "label": "보증금 반환 특약 수정 예시",
                 "text": (
@@ -93,10 +97,7 @@ def review_extracted_clause(special_terms, *, retrieve=None):
                 ),
                 "notice": "협의용 예시예요. 계약 원문과 반환 조건을 중개사 또는 법률 전문가와 함께 확인하세요.",
             },
-            "evidence": (
-                (evidence_for("return_delay", retrieve) if retrieve is not None else [])
-                or resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
-            ),
+            "evidence": evidence,
         }
 
     related = [text for text in clauses if RELATED.search(text)]
@@ -117,11 +118,15 @@ def review_extracted_clause(special_terms, *, retrieve=None):
         }
     if not related:
         demo = review_demo_clause("balance_only")
+        description = "읽은 특약에서 담보권 설정 제한 문구를 찾지 못했어요. 계약서 원본을 확인해 주세요."
+        evidence = (evidence_for("security_interest", retrieve) if retrieve is not None else []) or demo["evidence"]
+        if not evidence:
+            return _review_required(description)
         return {
             "status": "suggest_example",
-            "description": "읽은 특약에서 담보권 설정 제한 문구를 찾지 못했어요. 계약서 원본을 확인해 주세요.",
+            "description": description,
             "suggestion": {**demo["suggestion"], "label": "담보권 설정 제한 추가 예시"},
-            "evidence": (evidence_for("security_interest", retrieve) if retrieve is not None else []) or demo["evidence"],
+            "evidence": evidence,
         }
     return _review_required()
 
