@@ -69,7 +69,7 @@ MESSAGES: dict[str, Callable[[dict], str] | str] = {
     "NO_BUILDING_TRADES": "같은 건물이 매매된 기록이 없어 집값을 확인할 수 없고, 새 건물이라면 집값이 부풀려졌을 수 있어요.",
     "PRICE_INFLATION_SUSPECTED": _inflation,
     "NON_RESIDENTIAL": "계약할 호실이 주택이 아니라 가게·사무실 용도(근린생활시설)라서, "
-                       "전세보증보험 가입과 전입신고가 어려울 수 있어요.",
+                       "전세보증보험 가입이나 전세대출이 어려울 수 있어요.",
     "UNIT_PURPOSE_CHECK_NEEDED": "건물에 가게·사무실 용도가 섞여 있는데, 계약할 호실이 주택 용도인지 확인하지 못했어요.",
     "VIOLATION_BUILDING_CHECK_NEEDED": "불법으로 늘리거나 고친 건물이면 전세대출·보증보험이 어려울 수 있는데, "
                                        "공공데이터로는 확인되지 않아요.",
