@@ -45,7 +45,8 @@ def test_new_mortgage_and_seizure_raise_alert():
     assert [f["code"] for f in c["flags_removed"]] == ["REGISTRY_OUTDATED"]  # 새로 뗀 등기부라 사라짐
     assert c["summary"][:3] == ["등급: 주의 → 위험", "선순위 합계: 148,000,000원 → 268,000,000원", "근저당: 1건 → 2건"]
     assert "새 신호: 압류·가압류·가처분·경매개시결정 (위험)" in c["summary"]
-    assert c["summary"][-1].startswith("잔금 전에")
+    assert any("을구에서 권리의 접수일과 금액" in line for line in c["summary"])
+    assert any("갑구에서 어떤 등기가 추가됐는지" in line for line in c["summary"])
 
 
 def test_no_change_and_only_outdated_flag_gone():
@@ -75,8 +76,17 @@ def test_same_flag_with_more_count_raises_alert():
     assert c["flags_increased"] == [{"code": "OWNERSHIP_RESTRICTED", "level": "위험",
                                      "title": "압류·가압류·가처분·경매개시결정", "before": 1, "after": 2}]
     assert "늘어난 신호: 압류·가압류·가처분·경매개시결정 1건 → 2건" in c["summary"]
+    assert any("갑구에서 어떤 등기가 추가됐는지" in line for line in c["summary"])
     fewer = compare_results(after, before)  # 줄어든 것은 경고 아님
     assert fewer["flags_increased"] == [] and fewer["alert"] is False
+
+
+def test_new_trust_guides_user_to_check_letting_authority():
+    after = result("위험", flags=[("TRUST_REGISTERED", "위험", 1)])
+    comparison = compare_results(BEFORE, after)
+    assert comparison["alert"] is True
+    assert any("신탁원부" in line and "신탁회사 동의" in line for line in comparison["summary"])
+    assert not any("내 보증금 순위" in line for line in comparison["summary"])
 
 
 def test_owner_change_raises_alert():
