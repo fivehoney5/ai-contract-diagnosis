@@ -97,7 +97,7 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 | `API_UNAVAILABLE` | 연결 실패, 서버 오류, 인증키 오류, `.env`에 키 없음 | 없음 (`detail`은 `null`) |
 | `PARSE_FAILED` | API 응답이 XML이 아니라 읽지 못함 | 없음 (`detail`은 `null`) |
 
-`API_UNAVAILABLE`·`PARSE_FAILED`이면 `reason`에는 사용자용 문장만 넣습니다("실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요." / "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."). `API 오류 [04] HTTP_ERROR` 같은 원문은 `reason_detail`과 로그(`logging` 경고)에만 남깁니다.
+`API_UNAVAILABLE`·`PARSE_FAILED`이면 `reason`에는 사용자용 문장만 넣습니다("실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요." / "실거래가 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."). `API 오류 [04] HTTP_ERROR` 같은 원문은 `reason_detail`과 로그(`logging` 경고)에만 남깁니다.
 
 세부 코드 뜻:
 
@@ -106,7 +106,7 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 | `NO_TRADES_IN_REGION` | 시군구에 조회 기간 동안 거래가 없음 |
 | `NO_TRADES_IN_DONG` | 시군구에는 있지만 그 동에 거래가 없음 (동 이름 확인) |
 | `ONLY_BULK_TRADES` | 그 동 거래가 모두 일괄거래로 제외됨 |
-| `NO_BUILDING_TRADES` | 신축(3년 이내)인데 같은 건물 거래가 0건 ("신축 등으로 시세 확인 불가") |
+| `NO_BUILDING_TRADES` | 신축(3년 이내)인데 같은 건물 거래가 0건 ("지은 지 3년이 안 된 새 건물인데 같은 건물 매매 기록이 없어, 시세를 계산하지 못했어요") |
 | `BUILD_YEAR_UNKNOWN` | 같은 건물 거래가 0건이고 건축년도도 몰라 신축인지 판단 불가 |
 | `BUILDING_NOT_IDENTIFIED` | 건물명에 해당하는 건물이 여러 곳이고 건축년도도 몰라 추정 불가 (지번을 넣으면 해결) |
 | `INSUFFICIENT_SAMPLES` | 거래가 있지만 필요한 거래 수를 못 채움 |

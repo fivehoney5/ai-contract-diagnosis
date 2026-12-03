@@ -45,25 +45,25 @@ def analyze_contract(sources, *, engine=None, mask: bool = True, is_demo_data: b
     try:
         doc = read_contract(sources, engine=engine)
     except OcrUnavailableError as e:
-        return _failed(f"사진을 읽을 OCR 엔진이 없습니다: {e}")
+        return _failed("지금은 계약서 사진을 읽을 수 없어요. PDF 파일을 올려 주세요.")
     except ContractReadError as e:
-        return _failed(f"계약서를 읽지 못했습니다: {e}")
+        return _failed(f"계약서를 읽지 못했어요. {e}")
     except Exception as e:  # 예상하지 못한 파일 구조
-        return _failed(f"계약서를 읽는 중 오류가 났습니다: {type(e).__name__}")
+        return _failed("계약서를 읽는 중 문제가 생겼어요. 잠시 후 다시 해 보거나 PDF 파일을 올려 주세요.")
 
     if not doc.lines:
-        return _failed("계약서에서 글자를 읽지 못했습니다. 밝은 곳에서 문서 전체가 나오게 다시 찍어 주세요.",
+        return _failed("계약서에서 글자를 읽지 못했어요. 밝은 곳에서 문서 전체가 나오게 다시 찍어 주세요.",
                        source=doc.source, page_count=doc.page_count)
     try:
         res = extract_special_terms(doc.lines)
     except Exception as e:
-        return _failed(f"특약 구역을 나누는 중 오류가 났습니다: {type(e).__name__}", source=doc.source,
+        return _failed("특약 칸을 나누는 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.", source=doc.source,
                        page_count=doc.page_count)
     if res is None:
-        return _failed("계약서에서 특약사항 칸을 찾지 못했습니다. 특약사항이 있는 쪽을 포함해 올려 주세요. "
-                       "특약 누락 여부는 판단 보류합니다.", source=doc.source, page_count=doc.page_count)
+        return _failed("계약서에서 특약사항 칸을 찾지 못해, 빠진 특약이 있는지는 판단하지 못했어요. "
+                       "특약사항이 있는 쪽까지 올려 주세요.", source=doc.source, page_count=doc.page_count)
     if not res["section_text"].strip():
-        return _failed("특약사항 칸은 찾았지만 내용을 읽지 못했습니다. 특약 누락 여부는 판단 보류합니다.",
+        return _failed("특약사항 칸은 찾았지만 내용을 읽지 못해, 빠진 특약이 있는지는 판단하지 못했어요.",
                        source=doc.source, page_count=doc.page_count)
     out = {
         "extraction_status": "ok",

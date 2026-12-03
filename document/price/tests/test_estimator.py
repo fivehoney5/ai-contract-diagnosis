@@ -281,7 +281,7 @@ class BulkTradeTests(unittest.TestCase):
         self.assertEqual(e.status, "no_price")
         self.assertEqual(e.reason_code, ONLY_BULK_TRADES)
         self.assertEqual(e.bulk_excluded_count, 3)
-        self.assertIn("일괄거래", e.reason)
+        self.assertIn("여러 채를 한꺼번에 사고판 거래", e.reason)
 
     def test_parse_reads_bulk_fields(self):
         xml = response([item("offiNm", "A", "논현동", "1", "30", "30,000")]).replace(
@@ -359,7 +359,7 @@ class WeakTierTests(unittest.TestCase):
         self.assertEqual(e.basis, "same_dong_similar_area")
         self.assertEqual(e.price, 23000 * MAN)
         self.assertEqual(e.bulk_excluded_total, 1)
-        self.assertTrue(any("일괄거래로 판단돼 제외" in n for n in e.notes))
+        self.assertTrue(any("여러 채를 한꺼번에 사고판 거래" in n for n in e.notes))
 
     def test_corp_direct_with_individual_kept(self):
         t = B("A", 30.0, 30000, buyer="개인")  # 직거래지만 매수인이 개인
@@ -377,7 +377,7 @@ class NewBuildTests(unittest.TestCase):
         self.assertEqual(e.status, "no_price")
         self.assertIsNone(e.price)
         self.assertEqual(e.reason_code, NO_BUILDING_TRADES)
-        self.assertTrue(e.reason.startswith("신축 등으로 시세 확인 불가"))
+        self.assertTrue(e.reason.startswith("지은 지 3년이 안 된 새 건물"))
         self.assertTrue(e.is_new_building)
 
     def test_zero_trades_old_building_uses_dong_similar_year(self):

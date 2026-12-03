@@ -224,9 +224,9 @@ def special_terms_part(st: dict | None) -> tuple[dict, dict | None]:
         if failed:
             # 일부 구역만 못 읽어도 데이터 상태는 실패(전체 incomplete). 어느 구역인지는 section_status로 구분
             return _status("special_terms", "failed", PARSE_FAILED,
-                           f"계약서 특약 중 {'·'.join(failed)}을 읽지 못했습니다. 그 부분의 특약 누락 여부는 판단 보류합니다."), block
+                           f"계약서 특약 중 {'·'.join(failed)}을 읽지 못해, 그 부분에 빠진 특약이 있는지는 판단하지 못했어요."), block
         return _status("special_terms", "ok"), block
-    reason = st.get("reason") or "계약서에서 특약 구역을 읽지 못했습니다. 특약 누락 여부는 판단 보류합니다."
+    reason = st.get("reason") or "계약서에서 특약 칸을 읽지 못해, 빠진 특약이 있는지는 판단하지 못했어요."
     return _status("special_terms", "failed", st.get("reason_code") or PARSE_FAILED, reason), block
 
 

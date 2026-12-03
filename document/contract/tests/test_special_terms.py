@@ -255,7 +255,7 @@ class AnalyzeTest(unittest.TestCase):
         Image.new("RGB", (50, 50), "white").save(buf, format="PNG")
         r = analyze_contract(buf.getvalue(), engine=lambda _img: [("제 1 조(목적)", [(0, 0), (9, 0), (9, 9), (0, 9)], 0.9)])
         self.assertEqual(r["extraction_status"], "failed")
-        self.assertIn("특약사항 칸을 찾지 못했습니다", r["reason"])
+        self.assertIn("특약사항 칸을 찾지 못해", r["reason"])
 
     def test_grader_accepts_result(self):
         from document.risk.grader import special_terms_part
