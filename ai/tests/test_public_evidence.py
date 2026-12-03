@@ -40,8 +40,9 @@ class PublicEvidenceTests(unittest.TestCase):
                     ["law:001248:제3조의6", "law:004950:제6조"],
                 )
                 review = result["clause_review"]
-                self.assertEqual(review["status"], "review_required")
-                self.assertIsNone(review["suggestion"])
+                self.assertEqual(review["status"], "suggest_example")
+                self.assertIn("주택을 인도하는 것과 동시에", review["suggestion"]["text"])
+                self.assertIn("반환의 조건으로 삼지 않는다", review["suggestion"]["text"])
                 self.assertEqual(
                     [item["id"] for item in review["evidence"]], ["qna:2464", "qna:2478"],
                 )
@@ -58,6 +59,7 @@ class PublicEvidenceTests(unittest.TestCase):
             with self.subTest(clause=clause):
                 review = enrich_analysis_result(analysis(clause))["clause_review"]
                 self.assertEqual(review["evidence"], [])
+                self.assertIsNone(review["suggestion"])
 
     def test_missing_sources_leave_guidance_without_citations(self):
         with patch("ai.public_evidence._load_records", return_value={}):
@@ -65,5 +67,5 @@ class PublicEvidenceTests(unittest.TestCase):
         card, = result["report_cards"]
         self.assertEqual(card["evidence"], [])
         self.assertTrue(card["actions"])
-        self.assertEqual(result["clause_review"]["status"], "review_required")
+        self.assertEqual(result["clause_review"]["status"], "suggest_example")
         self.assertEqual(result["clause_review"]["evidence"], [])
