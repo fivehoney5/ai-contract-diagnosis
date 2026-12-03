@@ -1,0 +1,66 @@
+[
+  {
+    "id": "successor-renter-a",
+    "source_type": "qna",
+    "query": "집주인이 빈집 기간이 생기면 안 된대요. 새 임차인이 와야 제 돈을 준다고 해요.",
+    "expected_ids": [
+      "qna:2464"
+    ]
+  },
+  {
+    "id": "successor-renter-b",
+    "source_type": "qna",
+    "query": "다음 사람이 들어오면 돈을 돌려준다는데 저는 이사를 먼저 가야 해요.",
+    "expected_ids": [
+      "qna:2464"
+    ]
+  },
+  {
+    "id": "rent-after-expiry",
+    "source_type": "qna",
+    "query": "계약이 끝나고도 못 받은 돈 때문에 집을 비우지 못하고 있어요. 매달 내던 돈을 계속 내야 하나요?",
+    "expected_ids": [
+      "qna:2478"
+    ]
+  },
+  {
+    "id": "unannounced-renewal",
+    "source_type": "qna",
+    "query": "기간이 다 됐는데 저도 집주인도 아무 얘기가 없었어요.",
+    "expected_ids": [
+      "qna:2472"
+    ]
+  },
+  {
+    "id": "deposit-up",
+    "source_type": "qna",
+    "query": "집주인이 맡겨 놓은 돈을 올려 달래요. 늘어난 돈도 먼저 받을 수 있나요?",
+    "expected_ids": [
+      "qna:2475"
+    ]
+  },
+  {
+    "id": "leave-before-registration",
+    "source_type": "precedent",
+    "query": "집을 비운 뒤 임차권등기가 된 사건에서, 이사 전 권리를 다시 주장할 수 있나요?",
+    "expected_ids": [
+      "prec:605771"
+    ]
+  },
+  {
+    "id": "owner-tax-disclosure",
+    "source_type": "law",
+    "query": "사인하기 전에 집주인의 밀린 세금과 기존 세입자 보증금을 물어볼 근거가 있나요?",
+    "expected_ids": [
+      "law:001248:제3조의7"
+    ]
+  },
+  {
+    "id": "registry-order",
+    "source_type": "law",
+    "query": "기간이 끝났는데 보증금을 못 받아요. 나가기 전에 법원에 어떤 신청을 할 수 있나요?",
+    "expected_ids": [
+      "law:001248:제3조의3"
+    ]
+  }
+]
