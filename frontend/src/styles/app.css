@@ -1911,3 +1911,25 @@ a {
     align-self: center;
   }
 }
+
+/* ---------- 등기부 재확인 (PR #49) ---------- */
+.recheck__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+.recheck-result__label {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  margin-bottom: var(--space-1);
+}
+.recheck-result__link {
+  margin-top: var(--space-3);
+  font-size: var(--fs-sm);
+}
+.recheck-result__link a {
+  color: inherit;
+  text-decoration: underline;
+}

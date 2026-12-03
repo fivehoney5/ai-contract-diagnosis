@@ -11,7 +11,7 @@ from pathlib import Path
 from .registry_evidence import _tokens
 
 KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"
-COLLECTIONS = {"law": "laws", "qna": "qna", "case": "cases", "incident": "incidents", "template": "templates"}
+COLLECTIONS = {"law": "laws", "qna": "qna", "case": "cases", "precedent": "precedents", "incident": "incidents", "template": "templates"}
 
 
 @dataclass(frozen=True)
@@ -69,6 +69,9 @@ def _read_records(root, source_type):
                     body = raw["text"]
                 elif source_type == "qna":
                     title, body = raw["question"], raw["answer"]
+                elif source_type == "precedent":
+                    title = f"{raw['case_no']} {raw['case_name']}"
+                    body = raw["text"]
                 else:
                     title, body = raw["title"], raw["text"]
                 record_id, url = raw["id"], raw["url"]

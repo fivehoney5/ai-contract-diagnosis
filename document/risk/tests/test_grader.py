@@ -573,6 +573,21 @@ class TeamDecisionTest(unittest.TestCase):
         self.assertEqual(s["senior_counts"], {"mortgage": 2, "hypothec": 0, "jeonse_right": 1, "lease_right": 0})
         self.assertIsNone(full(registry=registry_part(failed=True))["registry_summary"])
 
+    def test_registry_summary_ownership(self):
+        # 등기부 재확인에서 소유자 변경을 알아채기 위한 건수·날짜 (이름은 넣지 않음)
+        reg = registry_part()
+        reg["registry_card"]["ownership_history"] = [
+            {"rank": "1", "kind_label": "소유권보존", "receipt_date": "2016-03-02", "cause": "", "holder": "주식회사가상건설"},
+            {"rank": "2", "kind_label": "소유권이전", "receipt_date": "2017-05-10", "cause": "매매", "holder": "***"},
+            {"rank": "3", "kind_label": "신탁", "receipt_date": "2020-01-01", "cause": "신탁", "holder": "가상신탁"},
+        ]
+        s = full(registry=reg)["registry_summary"]
+        self.assertEqual((s["ownership_transfer_count"], s["last_ownership_date"]), (1, "2017-05-10"))
+        self.assertNotIn("holder", str(s))
+        reg["registry_card"]["ownership_history"] = []
+        s = full(registry=reg)["registry_summary"]
+        self.assertEqual((s["ownership_transfer_count"], s["last_ownership_date"]), (0, None))
+
 
 
 class NeighborhoodFacilityTest(unittest.TestCase):

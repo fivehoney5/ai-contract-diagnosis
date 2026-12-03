@@ -62,7 +62,9 @@
       "lease_right": 0
     },
     "senior_amount_missing_count": 0,
-    "summary_label": "선순위 등기 없음"
+    "summary_label": "선순위 등기 없음",
+    "ownership_transfer_count": 0,
+    "last_ownership_date": null
   },
   "flags": [
     {
