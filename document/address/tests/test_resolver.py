@@ -322,7 +322,7 @@ class ResolveFailTests(unittest.TestCase):
 
     def test_not_found_has_no_detail(self):
         r, _ = run("없는로 99999", FakeResp(body([])))
-        self.assertIn("일치하는 주소가 없습니다", r["reason"])
+        self.assertIn("일치하는 주소를 찾지 못했어요", r["reason"])
         self.assertIsNone(r["reason_detail"])
 
 

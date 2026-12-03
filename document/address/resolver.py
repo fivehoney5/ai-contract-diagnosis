@@ -252,7 +252,7 @@ def resolve_address(
     notes: list[str] = []
 
     if len(keyword) < 2:
-        return _result("failed", ADDRESS_NOT_FOUND, "주소를 입력하세요 (예: 서울 강남구 테헤란로 152)", input_text=original)
+        return _result("failed", ADDRESS_NOT_FOUND, "주소를 입력해 주세요 (예: 서울 강남구 테헤란로 152).", input_text=original)
 
     try:
         with track_cache_usage() as events:
@@ -268,7 +268,7 @@ def resolve_address(
                         notes.append(f"'{keyword}'로 찾지 못해 '{core}'로 다시 찾음")
         source, cache_note = summarize_events(events)
         if source == DATA_SOURCE_STALE:
-            notes.append(cache_note.replace("공공 API", "도로명주소 API"))
+            notes.append(cache_note.replace("공공 데이터", "도로명주소").replace("자료로 계산했어요", "주소 정보를 썼어요"))
     except JusoKeywordError as e:
         return _result("failed", ADDRESS_NOT_FOUND, f"주소를 다시 확인해 주세요: {e.message}", input_text=original,
                        reason_detail=f"도로명주소 API 검색어 오류 {e.code}: {e.message}")
@@ -280,7 +280,7 @@ def resolve_address(
         return _result("failed", API_UNAVAILABLE, ADDRESS_API_UNAVAILABLE_MSG, input_text=original, reason_detail=str(e))
 
     if total == 0 or not juso:
-        return _result("failed", ADDRESS_NOT_FOUND, "일치하는 주소가 없습니다 (도로명+건물번호 또는 동+지번으로 입력)", input_text=original)
+        return _result("failed", ADDRESS_NOT_FOUND, "일치하는 주소를 찾지 못했어요. 도로명과 건물번호, 또는 동과 지번으로 입력해 주세요.", input_text=original)
 
     try:
         addrs = [juso_to_address(j) for j in juso]
@@ -308,7 +308,7 @@ def resolve_address(
         return _result(
             "failed",
             ADDRESS_NOT_FOUND,
-            f"주소 후보가 {total}건이라 하나로 정할 수 없습니다 (건물번호나 지번까지 입력)",
+            f"주소 후보가 {total}곳이라 하나로 정하지 못했어요. 건물번호나 지번까지 입력해 주세요.",
             candidates=[_candidate(a) for a in firsts],
             input_text=original,
         )
