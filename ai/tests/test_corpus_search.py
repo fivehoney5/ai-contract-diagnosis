@@ -37,6 +37,15 @@ class CorpusSearchTests(unittest.TestCase):
             with self.subTest(query=query, limit=limit):
                 self.assertEqual(search_public_corpus(query, source_type="law", limit=limit), [])
 
+    def test_colloquial_deposit_return_search(self):
+        for query in (
+            "집주인이 다음 사람과 계약을 해야 제 돈을 돌려준대요.",
+            "새 세입자가 들어와야 돈을 돌려준다고 하는데요.",
+        ):
+            with self.subTest(query=query):
+                hits = search_public_corpus(query, source_type="qna", limit=3)
+                self.assertIn("qna:2464", [item.id for item in hits])
+
     def test_invalid_collection(self):
         with self.assertRaises(ValueError):
             search_public_corpus("보증금", source_type="unknown")

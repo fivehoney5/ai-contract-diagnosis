@@ -2,6 +2,7 @@
 import argparse
 import json
 import math
+import re
 import sys
 from collections import Counter
 from dataclasses import dataclass
@@ -93,11 +94,22 @@ def _indexes(root, source_type):
     return Index.build(records, "title"), Index.build(records, "text")
 
 
+_SUCCESSOR_TENANT = re.compile(r"(?:다음|새|새로운)\s*(?:사람|세입자|임차인)")
+_DEPOSIT_RETURN = re.compile(r"(?:보증금|돈)(?:을|를|은|는)?\s*(?:안\s*)?(?:돌려|반환)")
+
+
+def _search_terms(query, source_type):
+    # Preserve the original wording and supplement the topic vocabulary for Q&A.
+    if source_type == "qna" and _SUCCESSOR_TENANT.search(query) and _DEPOSIT_RETURN.search(query):
+        query += " 새 세입자 임차인 입주 보증금 반환"
+    return _tokens(query)
+
+
 def search_public_corpus(query, *, source_type, limit=5, root=KNOWLEDGE_BASE):
     """Rank one collection. Pass a public topic query, never document text."""
     if source_type not in COLLECTIONS:
         raise ValueError(f"unknown source type: {source_type}")
-    terms = _tokens(query)
+    terms = _search_terms(query, source_type)
     if limit <= 0 or not terms:
         return []
     title_index, text_index = _indexes(Path(root).resolve(), source_type)
