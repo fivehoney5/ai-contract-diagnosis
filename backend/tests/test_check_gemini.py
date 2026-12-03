@@ -31,3 +31,34 @@ class RehearsalCheckTests(unittest.TestCase):
             self.assertFalse(result["passed"])
             self.assertEqual(result["finish_reason"], reason)
             self.assertEqual(result["accepted_public_ids"], [])
+
+    def test_timeout_and_quota_error_keep_default_public_card(self):
+        from pathlib import Path
+        import sys
+        from unittest.mock import patch
+        from app.clients.gemini import GeminiEvidenceSelector
+
+        root = str(Path(__file__).resolve().parents[2])
+        with patch.object(sys, "path", [root, *sys.path]):
+            from ai.report_cards import enrich_analysis_result
+            from ai.runtime_retrieval import make_retriever
+
+        analysis = {
+            "analysis_id": "simulated-failure", "grade": "위험",
+            "flags": [{"code": "TRUST_REGISTERED", "level": "위험"}],
+        }
+        retrieve = make_retriever()
+        baseline = enrich_analysis_result(analysis, retrieve=retrieve)
+        self.assertTrue(baseline["report_cards"][0]["evidence"])
+
+        for status in (None, 429):
+            with self.subTest(status=status):
+                def post(url, **kwargs):
+                    if status is None:
+                        raise httpx.ReadTimeout("simulated timeout")
+                    return httpx.Response(status, request=httpx.Request("POST", url))
+
+                selector = GeminiEvidenceSelector("fake-test-key", "gemini-test", 5, post=post)
+                with self.assertLogs("app.clients.gemini", level="WARNING"):
+                    result = enrich_analysis_result(analysis, retrieve=retrieve, compose=selector.compose)
+                self.assertEqual(result, baseline)
