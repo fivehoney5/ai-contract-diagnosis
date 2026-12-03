@@ -131,7 +131,7 @@ def _run_and_save(engine: AnalysisEngine, store: AnalysisStore, data: AnalysisIn
     if original is not None:
         comparison = compare_results(original["result"], output.result)
         if not data.contract_files:
-            output.notes.append("계약서는 다시 분석하지 않았습니다. 특약은 처음 분석 결과를 참고하세요.")
+            output.notes.append("계약서는 다시 분석하지 않았어요. 특약은 처음 분석 결과를 참고해 주세요.")
         response.update(recheck_of=original["analysis_id"], comparison=comparison)
     store.save(analysis_id, created_at, input_summary, output.result, output.notes,
                recheck_of=original["analysis_id"] if original else None, comparison=comparison)

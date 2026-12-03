@@ -180,7 +180,7 @@ def test_recheck_saves_new_analysis_linked_to_first(client):
     c = body["comparison"]
     assert c["status"] == "compared" and c["alert"] is True
     assert c["grade"] == {"before": "주의", "after": "위험"}
-    assert any("계약서는 다시 분석하지 않았습니다" in n for n in body["notes"])
+    assert any("계약서는 다시 분석하지 않았어요" in n for n in body["notes"])
 
     saved = http.get(f"/api/analyses/{body['analysis_id']}").json()
     assert saved["recheck_of"] == first and saved["comparison"] == c

@@ -356,38 +356,38 @@ def find_unit_area(
     """
     ho = _norm_ho(ho_nm)
     if not ho:
-        return {"area_m2": None, "note": "호수를 몰라 건축물대장에서 전용면적을 찾지 않았습니다."}
+        return {"area_m2": None, "note": "호수를 몰라 건축물대장에서 전용면적을 찾지 않았어요."}
     try:
         sgg, bjd = split_bjdong_code(bjdong_code, sigungu_cd)
         plat_gb, bun, ji = parse_jibun(jibun)
     except ValueError as e:
-        return {"area_m2": None, "note": f"주소 형식 때문에 건축물대장에서 전용면적을 찾지 못했습니다: {e}"}
+        return {"area_m2": None, "note": "주소 형식 때문에 건축물대장에서 전용면적을 찾지 못했어요.", "detail": str(e)}
 
     base = {"sigunguCd": sgg, "bjdongCd": bjd, "platGbCd": plat_gb, "bun": bun, "ji": ji}
     try:
         units = _unit_rows(session or requests.Session(), base, ho, dong_nm, timeout, resolve_cache(cache, session), service_key)
     except RuntimeError as e:  # BuildingRegisterError, .env에 키가 없음
-        return {"area_m2": None, "note": "건축물대장을 조회하지 못해 전용면적을 자동으로 찾지 못했습니다.", "detail": str(e)}
+        return {"area_m2": None, "note": "건축물대장을 조회하지 못해 전용면적을 자동으로 찾지 못했어요.", "detail": str(e)}
 
     label = f"{dong_nm + ' ' if dong_nm else ''}{ho}호"
     if not units:
-        return {"area_m2": None, "note": f"건축물대장 전유부에서 {label}를 찾지 못해 전용면적을 자동으로 채우지 않았습니다."}
+        return {"area_m2": None, "note": f"건축물대장 전유부에서 {label}를 찾지 못해 전용면적을 자동으로 채우지 않았어요."}
 
     by_dong: dict[str, list[ET.Element]] = {}
     for u in units:
         by_dong.setdefault(_norm_dong(_t(u, "dongNm")), []).append(u)
     if any(len(rows_) > 1 for rows_ in by_dong.values()):
-        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유 부분이 여러 개(복층 등)라 전용면적을 자동으로 채우지 않았습니다."}
+        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유 부분이 여러 개(복층 등)라 전용면적을 자동으로 채우지 않았어요."}
 
     areas = {_parse_area(_t(u, "area")) for u in units}
     if None in areas:
-        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유면적이 비어 있어 자동으로 채우지 않았습니다."}
+        return {"area_m2": None, "note": f"건축물대장에 {label}의 전유면적이 비어 있어 자동으로 채우지 않았어요."}
     if len(areas) > 1:
         names = sorted(_t(u, "dongNm") or "(동 없음)" for u in units)
         dongs = ", ".join(names[:5]) + (f" 외 {len(names) - 5}개" if len(names) > 5 else "")
-        return {"area_m2": None, "note": f"{ho}호가 여러 동({dongs})에 있고 면적이 달라 전용면적을 자동으로 채우지 않았습니다. 동을 함께 입력해 주세요."}
+        return {"area_m2": None, "note": f"{ho}호가 여러 동({dongs})에 있고 면적이 달라 전용면적을 자동으로 채우지 않았어요. 동을 함께 입력해 주세요."}
     area = areas.pop()
-    note = f"전용면적은 건축물대장 값({area:g}㎡)을 썼습니다."
+    note = f"전용면적은 건축물대장 값({area:g}㎡)을 썼어요."
     if len(units) > 1:
-        note += f" ({ho}호가 {len(units)}개 동에 있지만 면적이 모두 같습니다.)"
+        note += f" ({ho}호가 {len(units)}개 동에 있지만 면적이 모두 같아요.)"
     return {"area_m2": area, "note": note}
