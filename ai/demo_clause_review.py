@@ -23,7 +23,7 @@ def review_demo_clause(scenario):
     if scenario == "balance_only":
         result["suggestion"] = {
             "label": "검토용 예시 문구",
-            "notice": "참고용 예시이며 법률 자문이 아닙니다.",
+            "notice": "협의용 예시예요. 법률 자문은 아니에요. 계약 원문과 담보권 설정 제한 기간을 중개사 또는 법률 전문가와 함께 확인하세요.",
             "text": "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다.",
         }
         result["evidence"] = [SOURCE.copy()]

@@ -37,7 +37,7 @@ class RuntimeRagTests(unittest.TestCase):
         self.assertIn("law:001248:제3조의6", cards["HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"])
         self.assertIn("incident:hug:trust-consent", cards["TRUST_REGISTERED"])
         self.assertIn("qna:2464", [item["id"] for item in result["clause_review"]["evidence"]])
-        self.assertIsNone(result["clause_review"]["suggestion"])
+        self.assertNotIn("PRIVATE_MARKER", result["clause_review"]["suggestion"]["text"])
         self.assertNotIn("PRIVATE_MARKER", " ".join(calls))
         self.assertEqual((result["grade"], result["flags"]), (original["grade"], original["flags"]))
 
