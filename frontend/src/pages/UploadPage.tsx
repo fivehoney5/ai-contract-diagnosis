@@ -55,6 +55,12 @@ function UploadForm({ correction }: { correction?: InputSummary }) {
     const areaNum = area.trim() === '' ? undefined : Number(area)
     if (areaNum !== undefined && !(areaNum > 0)) return setError('전용면적은 0보다 큰 숫자로 입력해 주세요.')
     if (!otherValid) return setError('다른 세대의 선순위 보증금 합계는 만 원 단위 숫자로 입력해 주세요. 확인 결과 없으면 0, 모르면 비워 두세요.')
+    if (correction?.registry_uploaded && registry.length === 0) {
+      return setError('이전 분석에 사용한 등기부등본을 다시 올려 주세요.')
+    }
+    if (correction?.contract_pages && contract.length === 0) {
+      return setError('이전 분석에 사용한 임대차계약서를 다시 올려 주세요.')
+    }
     const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
     if (fileError) return setError(fileError)
 
@@ -104,7 +110,7 @@ function UploadForm({ correction }: { correction?: InputSummary }) {
     <div className="upload">
       <section className="upload__intro">
         <h1>{correction ? '분석 입력값 고치기' : '계약서에 도장 찍기 전에, 서류부터 같이 읽어요'}</h1>
-        {correction && <p>원본 서류와 입력값을 비교해 고쳐 주세요. 다시 확인할 등기부와 계약서도 함께 올려 주세요.</p>}
+        {correction && <p>원본과 비교해 입력값을 고쳐 주세요. 이전 분석에 올린 파일은 자동으로 첨부되지 않으니 다시 올려 주세요.</p>}
         <p className="lede">
           등기부등본과 계약서를 올리면 선순위 권리, 시세 대비 보증금 비율, 특약을 살펴 위험 신호와 등급을 알려
           드려요.
