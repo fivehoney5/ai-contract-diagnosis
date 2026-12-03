@@ -108,7 +108,6 @@ def make_retrieval(method):
 
 
 def main():
-
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
     from ai.evaluate_retrieval import measure
