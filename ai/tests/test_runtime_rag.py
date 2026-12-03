@@ -32,6 +32,8 @@ class RuntimeRagTests(unittest.TestCase):
         result = enrich_analysis_result(original, retrieve=record)
         cards = {card["code"]: {item["id"] for item in card["evidence"]} for card in result["report_cards"]}
         self.assertIn("law:001248:제3조의3", cards["LEASE_RIGHT_REGISTERED"])
+        self.assertIn("prec:605771", cards["LEASE_RIGHT_REGISTERED"])
+        self.assertNotIn("prec:605771", cards["TRUST_REGISTERED"])
         self.assertIn("law:001248:제3조의6", cards["HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"])
         self.assertIn("incident:hug:trust-consent", cards["TRUST_REGISTERED"])
         self.assertIn("qna:2464", [item["id"] for item in result["clause_review"]["evidence"]])
