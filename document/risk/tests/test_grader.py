@@ -136,7 +136,7 @@ class ExampleContractTest(unittest.TestCase):
         self.assertEqual(set(result["price_card"]), set(expected["price_card"]))
         self.assertEqual(set(result["property"]), set(expected["property"]))
         for f in result["flags"]:
-            self.assertEqual(set(f), {"code", "level", "value", "threshold", "source"})
+            self.assertEqual(set(f), {"code", "level", "value", "threshold", "source", "message"})
 
 
 class BandTest(unittest.TestCase):
@@ -425,6 +425,10 @@ class AddressMatchTest(unittest.TestCase):
         f = [f for f in r["flags"] if f["code"] == "REGISTRY_ADDRESS_MISMATCH"][0]
         self.assertEqual(f["level"], "확인필요")
         self.assertIn("지번", f["source"])
+        self.assertEqual(f["message"], "입력한 주소와 등기부 주소의 지번이 달라, 다른 집의 등기부일 수 있어요.")
+        # 다른 신호에도 쉬운 한 문장이 붙는다 (등급에는 영향 없음)
+        restricted = [f for f in r["flags"] if f["code"] == "OWNERSHIP_RESTRICTED"][0]
+        self.assertIn("(1건)", restricted["message"])
         self.assertEqual(r["grade"], "판단보류")  # 위험 신호가 있어도 판단보류
 
     def test_different_ho_holds(self):
@@ -432,6 +436,7 @@ class AddressMatchTest(unittest.TestCase):
         r = full(address=address_ok(), registry=reg)
         f = [f for f in r["flags"] if f["code"] == "REGISTRY_ADDRESS_MISMATCH"][0]
         self.assertIn("호수", f["source"])
+        self.assertEqual(f["message"], "입력한 주소와 등기부 주소의 호수가 달라, 다른 집의 등기부일 수 있어요.")
         self.assertEqual(r["grade"], "판단보류")
 
     def test_ho_missing_on_one_side_not_compared(self):
