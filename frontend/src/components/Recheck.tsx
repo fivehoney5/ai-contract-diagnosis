@@ -104,7 +104,7 @@ export function RecheckResult({ baseId, comparison }: { baseId: string; comparis
     : !compared
       ? '처음 분석과 비교하지 못했어요'
       : comparison.alert
-        ? '처음 분석 뒤로 새로 생긴 권리가 있어요'
+        ? '잔금 전에 확인할 변화가 있어요'
         : comparison.changed
           ? '처음 분석과 달라진 점이 있어요'
           : '처음 분석과 달라진 점이 없어요'
