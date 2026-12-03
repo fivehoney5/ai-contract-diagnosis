@@ -65,7 +65,7 @@ else:
 | --- | --- |
 | `status` | `ok` 또는 `failed` |
 | `reason_code`, `reason` | 실패 코드와 화면에 보여 줄 한글 설명. `API_UNAVAILABLE`이면 "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요.", `PARSE_FAILED`면 "주소 확인 서비스에서 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."처럼 원문 오류 없이 씀. 성공이면 `null` |
-| `reason_detail` | 원문 오류 (예: `.env에 JUSO_API_KEY가 없습니다 …`, `도로명주소 API 오류 E0001: …`, 검색어 오류 코드). 로그·디버그용이라 화면에 쓰지 않음. 없으면 `null` |
+| `reason_detail` | 원문 오류 (예: `.env에 JUSO_API_KEY가 없습니다 …`, `도로명주소 API 오류 E0001: …`, 검색어 오류 코드). 로그·디버그용이라 화면에 쓰지 않고, 분석 결과(document/risk)에도 넘기지 않음(서버 로그에만 남김). 없으면 `null` |
 | `input` | 입력한 주소 그대로 |
 | `address` | 아래 주소 정보. 실패면 `null` |
 | `candidates` | 후보가 여러 개라 못 정했을 때 후보 목록 (`address_key`, `road_address`, `jibun_address`, `building_name`, `is_mountain`) |

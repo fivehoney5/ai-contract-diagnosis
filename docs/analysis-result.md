@@ -30,7 +30,7 @@
 | `data_status.items[]` | 부분별 상태. `part`는 `price`, `registry`, `special_terms`, `status`는 `ok`, `failed`, `not_provided` |
 | `data_status.items[].reason_code` | 실패 코드. `ADDRESS_NOT_FOUND`, `NO_TRADES`, `API_UNAVAILABLE`, `PARSE_FAILED` |
 | `data_status.items[].reason` | 화면에 보여 줄 실패 이유 문장. `price`가 `API_UNAVAILABLE`이면 `"실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."`처럼 원문 오류 코드 없이 씀 |
-| `data_status.items[].reason_detail` | `price` 항목에서 실거래가 조회 실패(`API_UNAVAILABLE`, `PARSE_FAILED`)나 주소 변환 실패(`API_UNAVAILABLE`, `PARSE_FAILED`, 검색어 오류)일 때만. 원문 오류(예: `API 오류 [04] HTTP_ERROR / HTTP 에러`, `.env에 JUSO_API_KEY가 없습니다 …`). 로그·디버그용이라 화면에 쓰지 않음. 주소 실패면 `reason`은 "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요."처럼 원문 오류 없이 씀 |
+| `data_status.items[].reason_detail` | `price` 실거래가 조회 실패(`API_UNAVAILABLE`, `PARSE_FAILED`)일 때만. 원문 오류(예: `API 오류 [04] HTTP_ERROR / HTTP 에러`). 로그·디버그용이라 화면에 쓰지 않음. 주소 변환 실패(`API_UNAVAILABLE`, `PARSE_FAILED`, 검색어 오류)로 시세를 못 구했을 때는 이 칸이 없고, `reason`은 "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요."처럼 원문 오류 없이 씀. 주소 API 원문 오류는 서버 로그에만 남김 |
 | `data_status.items[].data_source` | `price` 항목만. 공공 API(실거래가·건축물대장) 응답을 어디서 받았는지. `api`(새로 조회, 일부만 캐시여도 api), `cache`(모두 만료 전 캐시), `stale_cache`(API가 실패해 만료된 저장본 사용), API를 부르지 않았으면 `null`. `stale_cache`이고 `status`가 `ok`이면 `reason`에 저장 시각 안내 문장이 들어갑니다. 화면 안내는 `stale_cache`일 때만 띄웁니다 (`cache`는 만료 전이라 사실상 최신). 만료 후 30일이 넘은 저장본은 쓰지 않고 `failed`(`API_UNAVAILABLE`)가 됩니다 |
 | `data_status.items[].data_saved_at` | `price` 항목만. `cache`·`stale_cache`일 때 사용한 캐시 데이터의 저장 시각(여러 건이면 가장 오래된 것). ISO 8601, `+09:00` (예: `"2026-11-20T14:30:00+09:00"`). `api`·`null`이면 `null`. 화면 날짜 표시는 `reason` 문장 대신 이 값을 씁니다 |
 | `property.housing_type` | 주택 유형. `아파트`, `오피스텔`, `연립다세대` |

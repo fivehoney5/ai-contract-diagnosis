@@ -292,7 +292,7 @@ class PartsTest(unittest.TestCase):
         self.assertIsNone(r["price_card"]["estimated_price"])
         self.assertNotIn("reason_detail", item)
 
-    def test_address_api_failure_keeps_detail_out_of_reason(self):
+    def test_address_api_failure_detail_not_in_result(self):
         address = {"status": "failed", "reason_code": "API_UNAVAILABLE", "address": None,
                    "reason": "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
                    "reason_detail": ".env에 JUSO_API_KEY가 없습니다"}
@@ -300,7 +300,10 @@ class PartsTest(unittest.TestCase):
                                   analyzed_at="x")
         item = r["data_status"]["items"][0]
         self.assertEqual(item["reason"], address["reason"])
-        self.assertEqual(item["reason_detail"], ".env에 JUSO_API_KEY가 없습니다")
+        self.assertEqual(item["reason_code"], "API_UNAVAILABLE")
+        # 원문 오류는 API 응답·저장 이력에 남기지 않는다 (서버 로그에만)
+        self.assertNotIn("reason_detail", item)
+        self.assertNotIn("JUSO_API_KEY", str(r))
         self.assertEqual(r["price_card"]["senior_amount_used"], 0)
 
     def test_price_senior_kept_over_registry(self):
