@@ -45,13 +45,14 @@ def test_new_mortgage_and_seizure_raise_alert():
     assert [f["code"] for f in c["flags_removed"]] == ["REGISTRY_OUTDATED"]  # 새로 뗀 등기부라 사라짐
     assert c["summary"][:3] == ["등급: 주의 → 위험", "선순위 합계: 148,000,000원 → 268,000,000원", "근저당: 1건 → 2건"]
     assert "새 신호: 압류·가압류·가처분·경매개시결정 (위험)" in c["summary"]
-    assert c["summary"][-1].startswith("잔금 전에")
+    assert any("을구에서 권리의 접수일과 금액" in line for line in c["summary"])
+    assert any("갑구에서 어떤 등기가 추가됐는지" in line for line in c["summary"])
 
 
 def test_no_change_and_only_outdated_flag_gone():
     same = compare_results(BEFORE, BEFORE)
     assert same["changed"] is False and same["alert"] is False
-    assert same["summary"] == ["처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다."]
+    assert same["summary"] == ["처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았어요."]
 
     fresh = compare_results(BEFORE, result("주의", flags=[("JEONSE_RIGHT_EXISTS", "주의")]))
     assert fresh["changed"] is True and fresh["alert"] is False  # 발급일 신호만 사라짐: 경고 아님
@@ -75,8 +76,17 @@ def test_same_flag_with_more_count_raises_alert():
     assert c["flags_increased"] == [{"code": "OWNERSHIP_RESTRICTED", "level": "위험",
                                      "title": "압류·가압류·가처분·경매개시결정", "before": 1, "after": 2}]
     assert "늘어난 신호: 압류·가압류·가처분·경매개시결정 1건 → 2건" in c["summary"]
+    assert any("갑구에서 어떤 등기가 추가됐는지" in line for line in c["summary"])
     fewer = compare_results(after, before)  # 줄어든 것은 경고 아님
     assert fewer["flags_increased"] == [] and fewer["alert"] is False
+
+
+def test_new_trust_guides_user_to_check_letting_authority():
+    after = result("위험", flags=[("TRUST_REGISTERED", "위험", 1)])
+    comparison = compare_results(BEFORE, after)
+    assert comparison["alert"] is True
+    assert any("신탁원부" in line and "신탁회사 동의" in line for line in comparison["summary"])
+    assert not any("내 보증금 순위" in line for line in comparison["summary"])
 
 
 def test_owner_change_raises_alert():
@@ -92,7 +102,7 @@ def test_owner_change_raises_alert():
     c_old = compare_results(old, BEFORE)
     assert c_old["ownership"]["changed"] is False  # 예전 결과(칸 없음)는 바뀐 것으로 안 봄
     # "바뀐 것 없음"이 소유자까지 확인한 뜻으로 읽히지 않게 따로 안내 (준석님 #49 재리뷰 참고 의견)
-    assert c_old["summary"][0] == "처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았습니다."
+    assert c_old["summary"][0] == "처음 분석과 비교해 등급·선순위·위험 신호가 바뀌지 않았어요."
     assert c_old["summary"][-1].startswith("처음 분석에는 소유자 정보가 없어 소유자 변경은 확인하지 못했어요.")
     assert not any("소유자 정보가 없어" in s for s in compare_results(BEFORE, BEFORE)["summary"])  # 요즘 분석은 안 붙음
 

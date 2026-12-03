@@ -13,6 +13,74 @@ const STEPS = [
   '처음 분석과 비교하고 있어요',
 ]
 
+function RecheckReminder() {
+  const [paymentTime, setPaymentTime] = useState('')
+  const [error, setError] = useState('')
+  const [downloaded, setDownloaded] = useState(false)
+
+  function downloadReminder(event: FormEvent) {
+    event.preventDefault()
+    const now = new Date()
+    const payment = new Date(`${paymentTime}:00+09:00`)
+    if (!(payment.getTime() > now.getTime() + 30 * 60_000)) {
+      setError('현재보다 30분 넘게 남은 잔금 일시를 입력해 주세요.')
+      setDownloaded(false)
+      return
+    }
+    setError('')
+    const uid = globalThis.crypto?.randomUUID?.() ?? `${now.getTime()}-${Math.random().toString(36).slice(2)}`
+    const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
+    const calendar = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//Contract Risk Diagnosis//Registry Reminder//KO',
+      'BEGIN:VEVENT',
+      `UID:${uid}@contract-risk-diagnosis`,
+      `DTSTAMP:${stamp(now)}`,
+      `DTSTART:${stamp(payment)}`,
+      'SUMMARY:잔금 송금 전 등기부 재확인',
+      'BEGIN:VALARM',
+      'TRIGGER:-PT30M',
+      'ACTION:DISPLAY',
+      'DESCRIPTION:최신 등기부를 확인하세요.',
+      'END:VALARM',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n')
+    const url = URL.createObjectURL(new Blob([calendar], { type: 'text/calendar;charset=utf-8' }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'registry-recheck.ics'
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+    setDownloaded(true)
+  }
+
+  return (
+    <form className="recheck__form" onSubmit={downloadReminder}>
+      <h3>잔금 전 재확인 알림</h3>
+      <label>
+        잔금 예정 일시 (한국 시간)
+        <input
+          type="datetime-local"
+          value={paymentTime}
+          onChange={(event) => {
+            setPaymentTime(event.target.value)
+            setError('')
+            setDownloaded(false)
+          }}
+          required
+        />
+      </label>
+      <p>파일을 캘린더에 가져오면 잔금 30분 전 알림을 받을 수 있어요. 가져온 뒤 알림 설정을 확인하세요.</p>
+      <div><button type="submit" className="btn btn--quiet">캘린더 파일 받기</button></div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {downloaded && <p role="status">받은 파일을 캘린더에 가져와 알림을 등록해 주세요.</p>}
+    </form>
+  )
+}
+
 /**
  * 잔금 직전 등에 새로 뗀 등기부를 올려 처음 분석과 비교한다 (PR #49).
  * baseId는 비교할 처음 분석 id. 재확인 결과 화면에서 다시 올려도 처음 분석과 비교한다.
@@ -57,6 +125,7 @@ export function RecheckForm({ baseId }: { baseId: string }) {
         잔금 치르기 직전에 등기부를 새로 떼어 올리면 처음 분석과 비교해, 그 사이 근저당·가압류가 새로 생겼거나 선순위가
         늘었는지 알려 드려요. 주소·보증금은 처음 입력한 값을 그대로 써요.
       </p>
+      <RecheckReminder />
       {sending ? (
         <ProgressSteps
           title="새 등기부로 다시 확인하고 있어요"
@@ -104,7 +173,7 @@ export function RecheckResult({ baseId, comparison }: { baseId: string; comparis
     : !compared
       ? '처음 분석과 비교하지 못했어요'
       : comparison.alert
-        ? '처음 분석 뒤로 새로 생긴 권리가 있어요'
+        ? '잔금 전에 확인할 변화가 있어요'
         : comparison.changed
           ? '처음 분석과 달라진 점이 있어요'
           : '처음 분석과 달라진 점이 없어요'
