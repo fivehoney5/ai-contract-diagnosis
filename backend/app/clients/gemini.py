@@ -70,7 +70,7 @@ class GeminiEvidenceSelector:
             "additionalProperties": False,
         }
         if is_trust:
-            schema["properties"]["explanation"] = {"type": ["string", "null"]}
+            schema["properties"]["explanation"] = {"anyOf": [{"type": "string"}, {"type": "null"}]}
             schema["required"].append("explanation")
         text = self._request(prompt, schema=schema)
         if text is None:

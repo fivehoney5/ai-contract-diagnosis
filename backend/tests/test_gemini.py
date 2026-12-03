@@ -59,6 +59,7 @@ class GeminiTests(unittest.TestCase):
         schema = body["generationConfig"]["responseJsonSchema"]
         self.assertEqual(schema["properties"]["evidence_ids"]["items"]["enum"], ["guide:first", "guide:second"])
         self.assertEqual(schema["properties"]["template_id"], {"type": "null"})
+        self.assertEqual(schema["properties"]["explanation"], {"anyOf": [{"type": "string"}, {"type": "null"}]})
         self.assertEqual(json.loads(body["contents"][0]["parts"][0]["text"].split("\n", 1)[1]), payload)
 
     def test_no_candidates_skip_request(self):
