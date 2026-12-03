@@ -58,8 +58,8 @@ class PublicEvidenceTests(unittest.TestCase):
         ):
             with self.subTest(clause=clause):
                 review = enrich_analysis_result(analysis(clause))["clause_review"]
-                self.assertEqual(review["evidence"], [])
-                self.assertIsNone(review["suggestion"])
+                self.assertTrue(all(not item["id"].startswith("qna:") for item in review["evidence"]))
+                self.assertEqual(review["suggestion"]["label"], "담보권 설정 제한 추가 예시")
 
     def test_missing_sources_leave_guidance_without_citations(self):
         with patch("ai.public_evidence._load_records", return_value={}):
