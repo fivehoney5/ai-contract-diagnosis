@@ -88,7 +88,7 @@ def test_engine_fills_area_from_building_register_when_missing():
 
     def find(bjdong_cd, jibun, **kw):
         seen.update(bjdong_cd=bjdong_cd, jibun=jibun, **kw)
-        return {"area_m2": 59.94, "note": "전용면적은 건축물대장 값(59.94㎡)을 썼습니다."}
+        return {"area_m2": 59.94, "note": "전용면적은 건축물대장 값(59.94㎡)을 썼어요."}
 
     addr = {"status": "ok", "address": {"bjdong_cd": "1135010500", "jibun": "720", "dong_nm": "601동", "ho_nm": "1004"}}
     engine = replace(fake_engine(calls, address=addr), find_unit_area=find)
@@ -295,8 +295,8 @@ def test_other_tenant_deposits_note_for_collective_building():
 
     without = run(None)
     out = run(100_000_000)
-    assert any("반영하지 않았습니다" in n for n in out.notes)
-    assert not any("더해 계산했습니다" in n for n in out.notes)
+    assert any("반영하지 않았어요" in n for n in out.notes)
+    assert not any("더해 계산했어요" in n for n in out.notes)
 
     # 입력 전후로 선순위 금액·부담률·등급이 같고, 입력값은 결과에 남기지 않음
     before, after = without.result["price_card"], out.result["price_card"]
@@ -310,9 +310,9 @@ def test_other_tenant_note_cases():
     from app.services.analysis_engine import _other_tenant_note
 
     hidden = {"flags": [{"code": "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED"}]}
-    assert "더해 계산했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": 1}}, 1)
-    assert "넣지 못했습니다" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": None}}, 1)
-    assert "반영하지 않았습니다" in _other_tenant_note({"flags": [], "price_card": {"senior_amount_used": 1}}, 1)
+    assert "더해 계산했어요" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": 1}}, 1)
+    assert "넣지 못했어요" in _other_tenant_note({**hidden, "price_card": {"senior_amount_used": None}}, 1)
+    assert "반영하지 않았어요" in _other_tenant_note({"flags": [], "price_card": {"senior_amount_used": 1}}, 1)
     for status in ("not_provided", "failed"):  # 등기부가 없거나 못 읽으면 다가구인지 모름
         no_registry = {"flags": [], "data_status": {"items": [{"part": "registry", "status": status}]}}
         assert "등기부를 확인하지 못해" in _other_tenant_note(no_registry, 1)
@@ -330,7 +330,7 @@ def test_engine_passes_other_tenant_deposits():
     calls = Calls()
     out = fake_engine(calls).run(AnalysisInput("주소", "아파트", 1, other_tenant_deposits=5), "id7")
     assert calls.result_kwargs["other_tenant_deposits"] == 5
-    assert any("반영하지 않았습니다" in n for n in out.notes)  # 다른 세대 확인 신호가 없음
+    assert any("반영하지 않았어요" in n for n in out.notes)  # 다른 세대 확인 신호가 없음
 
     calls = Calls()
     fake_engine(calls).run(AnalysisInput("주소", "아파트", 1), "id8")

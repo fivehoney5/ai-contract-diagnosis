@@ -92,13 +92,13 @@ class AnalysisEngine:
         if data.registry_files:
             registry = self.analyze_registry(_one_or_list(data.registry_files), property_type=data.property_type)
         else:
-            notes.append("등기부가 없어 선순위 권리를 확인하지 않았습니다.")
+            notes.append("등기부가 없어 선순위 권리를 확인하지 않았어요.")
 
         area = data.area_m2
         if area is None and registry and registry.get("data_status_item", {}).get("status") == "ok":
             area = (registry.get("property") or {}).get("exclusive_area_m2")
             if area is not None:
-                notes.append(f"전용면적은 등기부 값({area}㎡)을 썼습니다.")
+                notes.append(f"전용면적은 등기부 값({area}㎡)을 썼어요.")
 
         price: dict | None = None
         if address.get("status") == "ok":
@@ -114,7 +114,7 @@ class AnalysisEngine:
                     **self.to_price_args(address["address"]),
                 )
             else:
-                notes.append("전용면적을 알 수 없어 시세를 계산하지 않았습니다. 면적을 입력하거나 등기부를 올려 주세요.")
+                notes.append("전용면적을 알 수 없어 시세를 계산하지 않았어요. 면적을 입력하거나 등기부를 올려 주세요.")
 
         special_terms: dict | None = None
         if data.contract_files:
@@ -156,13 +156,13 @@ def _other_tenant_note(result: dict, amount: int) -> str:
     registry = next((i for i in (result.get("data_status") or {}).get("items") or [] if i.get("part") == "registry"), None)
     if registry is not None and registry.get("status") != "ok":
         # 등기부가 없거나 못 읽으면 다가구인지 알 수 없음
-        return "등기부를 확인하지 못해 입력한 다른 세대 보증금을 반영하지 못했습니다."
+        return "등기부를 확인하지 못해 입력한 다른 세대 보증금을 반영하지 못했어요."
     codes = {f.get("code") for f in result.get("flags") or []}
     if HIDDEN_SENIOR_CLAIM_CHECK_NEEDED not in codes:
-        return "다른 세대 보증금 확인이 필요한 건물(다가구 등)이 아니라 입력한 다른 세대 보증금은 반영하지 않았습니다."
+        return "다른 세대 보증금 확인이 필요한 건물(다가구 등)이 아니라 입력한 다른 세대 보증금은 반영하지 않았어요."
     if (result.get("price_card") or {}).get("senior_amount_used") is None:
-        return "등기부 선순위 금액을 알 수 없어 입력한 다른 세대 보증금을 계산에 넣지 못했습니다."
-    return f"입력한 다른 세대 보증금 {amount:,}원을 선순위에 더해 계산했습니다."
+        return "등기부 선순위 금액을 알 수 없어 입력한 다른 세대 보증금을 계산에 넣지 못했어요."
+    return f"입력한 다른 세대 보증금 {amount:,}원을 선순위에 더해 계산했어요."
 
 
 def _one_or_list(files: list[bytes]) -> Any:

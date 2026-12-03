@@ -378,7 +378,7 @@ class UnitAreaTests(unittest.TestCase):
     def test_same_ho_in_dongs_with_same_area_is_used(self):
         r, _ = self.find([area_unit("301", "59.94", dong="101동"), area_unit("301", "59.94", dong="102동")])
         self.assertEqual(r["area_m2"], 59.94)
-        self.assertIn("면적이 모두 같습니다", r["note"])
+        self.assertIn("면적이 모두 같아요", r["note"])
 
     def test_several_exclusive_rows_in_one_unit_is_not_summed(self):
         r, _ = self.find([area_unit("301", "40.0"), area_unit("301", "12.5")])  # 복층 등

@@ -173,7 +173,7 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 from document.price import find_unit_area
 
 find_unit_area("1135010500", "720", dong_nm="626동", ho_nm="1003")
-# {"area_m2": 58.01, "note": "전용면적은 건축물대장 값(58.01㎡)을 썼습니다."}
+# {"area_m2": 58.01, "note": "전용면적은 건축물대장 값(58.01㎡)을 썼어요."}
 ```
 
 - 값 하나를 확실히 고를 수 없으면 `area_m2`는 `None`이고 `note`에 이유가 들어갑니다. 면적을 지어내지 않고 지금처럼 입력을 요청합니다.
