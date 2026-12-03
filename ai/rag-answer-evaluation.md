@@ -5,11 +5,11 @@
 백엔드 폴더에서 시연 프로젝트의 기존 키와 모델 설정을 사용합니다.
 
 ```text
-python -m app.services.evaluate_rag_answers --case new-tenant-condition
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --out new-tenant-condition-results.json
 python -m app.services.evaluate_rag_answers
 ```
 
-첫 명령은 2회, 두 번째 명령은 20회 호출합니다. 전체 실행 전 프로젝트의 호출 한도를 확인합니다. 결과 JSON에는 답변과 인용 ID만 기록되며 키는 포함되지 않습니다.
+첫 명령은 2회, 두 번째 명령은 20회 호출합니다. 전체 실행 전 프로젝트의 호출 한도를 확인합니다. `--out`을 주면 화면 출력과 같은 JSON이 지정한 파일에도 저장됩니다. 결과 JSON에는 답변과 인용 ID만 기록되며 키는 포함되지 않습니다.
 
 검토자는 각 답변에 대해 다음 세 가지를 확인합니다.
 

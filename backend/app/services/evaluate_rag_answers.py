@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--case", help="Run just one labeled case by ID")
     parser.add_argument("--model", help="Override GEMINI_MODEL for this run")
+    parser.add_argument("--out", type=Path, help="Also save the JSON report to this file")
     args = parser.parse_args()
     cases = json.loads(CASES.read_text(encoding="utf-8"))
     if args.case:
@@ -111,7 +112,10 @@ def main():
             parser.error(str(exc))
         rows = compare_answers(cases, retrieve=search_public_corpus, generate=generate)
     result = {"model": model, "case_count": len(rows), "results": rows}
-    sys.stdout.buffer.write((json.dumps(result, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    report = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
+    if args.out is not None:
+        args.out.write_text(report, encoding="utf-8")
+    sys.stdout.buffer.write(report.encode("utf-8"))
     return int(any(row[name]["status"] != "ok" for row in rows for name in ("llm_only", "rag")))
 
 
