@@ -186,19 +186,19 @@ def _open_image(src):
     try:
         from PIL import Image, ImageOps
     except ImportError as e:
-        raise RegistryReadError("사진을 읽으려면 Pillow가 필요합니다. PDF 원본을 올려 주세요.") from e
+        raise RegistryReadError("지금은 등기부 사진을 읽을 수 없어요. 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.") from e
     try:
         img = Image.open(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src)
         return ImageOps.exif_transpose(img)  # 휴대폰 사진의 회전 정보 반영
     except Exception as e:
-        raise RegistryReadError("PDF나 사진 파일로 열 수 없습니다") from e
+        raise RegistryReadError("PDF나 사진 파일로 열 수 없어요. 파일이 손상되지 않았는지 확인해 주세요.") from e
 
 
 def _read(source, engine):
     """(RegistryDocument, OCR 점수 또는 None). 글자 층 PDF는 그대로, 스캔 PDF·사진(여러 장 가능)은 OCR."""
     sources = list(source) if isinstance(source, (list, tuple)) else [source]
     if not sources:
-        raise RegistryReadError("파일이 없습니다")
+        raise RegistryReadError("올린 파일이 없어요.")
     if len(sources) == 1 and not _is_image(sources[0]):
         src = io.BytesIO(sources[0]) if isinstance(sources[0], (bytes, bytearray)) else sources[0]
         try:
@@ -210,7 +210,7 @@ def _read(source, engine):
     images = []
     for s in sources:
         if not _is_image(s):
-            raise RegistryReadError("PDF와 사진을 섞어 올릴 수 없습니다. 사진만 여러 장 올리거나 PDF 하나를 올려 주세요.")
+            raise RegistryReadError("PDF와 사진을 섞어 올릴 수 없어요. 사진만 여러 장 올리거나 PDF 하나를 올려 주세요.")
         images.append(_open_image(s))
     return read_registry_images(images, engine)
 
@@ -244,25 +244,24 @@ def analyze_registry(source, *, today: date | None = None, max_age_days: int = R
     try:
         doc, ocr_score = _read(source, engine)
     except OcrUnavailableError:
-        return _failed("등기부가 스캔본·사진인데 OCR 엔진(rapidocr)이 설치되어 있지 않아 읽지 못합니다. "
-                       "인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
+        return _failed("지금은 등기부 사진을 읽을 수 없어요. 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
     except RegistryReadError as e:
-        return _failed(f"등기부를 읽지 못했습니다: {e}")
+        return _failed(f"등기부를 읽지 못했어요. {e}")
     except Exception as e:  # 예상하지 못한 PDF 구조
-        return _failed(f"등기부를 읽는 중 오류가 났습니다: {type(e).__name__}")
+        return _failed("등기부를 읽는 중 문제가 생겼어요. 잠시 후 다시 해 보거나 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
     if ocr_score is not None and ocr_score < OCR_MIN_SCORE:
-        return _failed(f"스캔본·사진의 글자를 충분히 읽지 못했습니다 (OCR 신뢰도 {ocr_score:.2f}). "
-                       "더 밝고 반듯하게 찍거나 인터넷등기소 PDF 원본을 올려 주세요.")
+        return _failed("사진 글자가 흐려 등기부를 제대로 읽지 못했어요. "
+                       "밝은 곳에서 반듯하게 다시 찍거나 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
 
     try:
         entries = build_entries(doc.rows, trust_strike=ocr_score is None)
         title = parse_title(doc.rows, doc.header_text)
         summary = summarize(entries)
     except Exception as e:
-        return _failed(f"등기부 항목을 해석하지 못했습니다: {type(e).__name__}")
+        return _failed("등기부 내용을 해석하지 못했어요. 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
 
     if not entries and not title["has_title_section"]:
-        return _failed("갑구·을구 항목을 찾지 못했습니다")
+        return _failed("등기부에서 소유자·빚 기록(갑구·을구)을 찾지 못했어요. 모든 쪽을 빠짐없이 올려 주세요.")
 
     issued = parse_date(doc.issued_text)
     is_collective, building_basis = building_type(doc.header_text, title, ocr=ocr_score is not None,

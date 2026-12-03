@@ -348,22 +348,21 @@ def estimate_from_trades(
     if not in_dong and bulk_in_dong:
         return no_price(
             ONLY_BULK_TRADES,
-            f"'{dong}' 거래 {len(bulk_in_dong)}건이 모두 일괄거래로 판단돼 제외됐습니다 "
-            "(같은 건물·같은 계약일 다건이면서 직거래 또는 법인 거래, 또는 법인끼리 직거래).",
+            f"'{dong}' 거래 {len(bulk_in_dong)}건이 모두 일괄거래 가능성이 있거나 법인 간 직거래로 분류돼, 시세 계산에서 뺐어요.",
         )
 
     if not trades:
-        bulk_note = f" (일괄거래로 판단한 {len(bulk)}건 제외)" if bulk else ""
+        bulk_note = f"(일괄거래 가능성이 있거나 법인 간 직거래로 분류한 {len(bulk)}건은 뺐어요)" if bulk else ""
         return no_price(
             NO_TRADES_IN_REGION,
-            f"{region_desc}에 조회 기간({start} ~ {end}) 동안 매매 거래가 없습니다{bulk_note}.",
+            f"{region_desc}에서 최근({start}-{end}) 매매된 기록이 없어 시세를 계산하지 못했어요{bulk_note}.",
         )
 
     if not in_dong:
         return no_price(
             NO_TRADES_IN_DONG,
-            f"{region_desc} 거래 {len(trades)}건 중 '{dong}' 거래가 없습니다. "
-            "동 이름이 법정동 기준인지 확인하세요 (행정동 '역삼1동'이 아니라 법정동 '역삼동').",
+            f"'{dong}'에서 매매된 기록을 찾지 못했어요. "
+            "주소의 동 이름을 다시 확인해 주세요 (예: '역삼1동'이 아니라 '역삼동').",
         )
 
     # 어느 건물인지는 일괄거래로 뺀 거래까지 포함해서 정한다.
@@ -388,23 +387,22 @@ def estimate_from_trades(
     #   - 건축년도 모름        -> 신축인지 알 수 없어 확인 불가 (BUILD_YEAR_UNKNOWN)
     if match == MATCH_NOT_FOUND or (match != MATCH_AMBIGUOUS and not bld_trades):
         if bld_all:
-            why = f"'{building}' 거래 {len(bld_all)}건이 모두 일괄거래로 판단돼 제외됐습니다"
+            why = f"'{building}' 거래 {len(bld_all)}건은 모두 일괄거래 가능성이 있거나 법인 간 직거래로 분류돼 뺐어요"
         elif building.strip():
-            why = f"조회 기간({start} ~ {end}) 동안 '{dong}'에 '{building}' 매매 거래가 없습니다"
+            why = f"{start}-{end}에 '{dong}' '{building}' 매매 기록이 없어요"
         else:
-            why = "건물명이나 지번이 입력되지 않았습니다"
+            why = "건물명이나 지번을 입력하지 않았어요"
         if target_year is None:
             return no_price(
                 BUILD_YEAR_UNKNOWN,
-                f"시세 확인 불가: {why}. 건축년도도 몰라서 신축인지 판단할 수 없습니다 "
-                "(build_year에 건축물대장의 건축년도를 넣으면 다시 추정할 수 있습니다).",
+                f"같은 건물 매매 기록이 없고 언제 지었는지도 몰라, 시세를 계산하지 못했어요 ({why}).",
                 building_match=match,
             )
         if is_new:
             return no_price(
                 NO_BUILDING_TRADES,
-                f"신축 등으로 시세 확인 불가: {why}. 준공 {NEW_BUILDING_YEARS}년 이내({target_year}년) 건물이라 "
-                "같은 동 거래로 대신 추정하지 않습니다.",
+                f"준공 연도 기준 {NEW_BUILDING_YEARS}년 이내인 새 건물({target_year}년)인데 같은 건물 매매 기록이 없어, "
+                f"시세를 계산하지 못했어요 ({why}).",
                 building_match=match,
                 build_year=target_year,
                 is_new_building=True,
@@ -419,8 +417,8 @@ def estimate_from_trades(
         if target_year is None:
             return no_price(
                 BUILDING_NOT_IDENTIFIED,
-                f"건물명 '{building}'에 해당하는 건물이 {len(candidates)}곳이라 어느 건물인지 알 수 없고, "
-                "건축년도도 몰라서 같은 동 거래로 추정할 수 없습니다. 정확한 건물명이나 지번을 넣으세요.",
+                f"'{building}'라는 건물이 {len(candidates)}곳이라 어느 건물인지 몰라요. "
+                "정확한 건물명이나 지번을 넣어 주세요.",
                 building_match=match,
                 building_candidates=candidates,
                 notes=notes,
@@ -545,9 +543,9 @@ def estimate_from_trades(
 
     return no_price(
         INSUFFICIENT_SAMPLES,
-        f"'{dong}' 거래가 {len(in_dong)}건이라 추정에 쓸 거래가 부족합니다 "
-        f"(같은 건물·비슷한 면적 {min_samples}건 이상, 그 외 기준은 {weak_min}건 이상 필요"
-        + (f", 같은 동은 건축년도 {target_year}±{build_year_tol}년 거래만 사용" if target_year else "")
+        f"'{dong}'의 비슷한 집 거래가 {len(in_dong)}건뿐이라, 시세를 계산하기에 부족해요 "
+        f"(같은 건물·비슷한 면적 {min_samples}건 이상, 그 밖에는 {weak_min}건 이상 필요"
+        + (f", 같은 동은 {target_year}±{build_year_tol}년에 지은 집만 사용" if target_year else "")
         + ").",
         building_match=match,
         building_candidates=candidates,

@@ -133,12 +133,12 @@ def read_registry_pdf(source) -> RegistryDocument:
     try:
         import pdfplumber
     except ImportError as e:  # pragma: no cover - 설치 안내
-        raise RegistryReadError("pdfplumber가 설치되어 있지 않습니다 (pip install -r document/registry/requirements.txt)") from e
+        raise RegistryReadError("지금은 PDF를 읽을 수 없어요. 잠시 후 다시 시도해 주세요.") from e
 
     try:
         pdf = pdfplumber.open(source)
     except Exception as e:  # 손상·암호화 등
-        raise RegistryReadError(f"PDF를 열 수 없습니다: {type(e).__name__}") from e
+        raise RegistryReadError("PDF를 열 수 없어요. 손상되었거나 암호가 걸린 파일인지 확인해 주세요.") from e
 
     rows: list[Row] = []
     header_text = ""
@@ -252,5 +252,5 @@ def read_registry_pdf(source) -> RegistryDocument:
                 rows.append(Row(section, subsection, cells, struck / n_chars if n_chars else 0.0, pno, cells_text))
 
     if not any(r.section in ("gap", "eul") for r in rows) and not any(r.section == "title" for r in rows):
-        raise RegistryReadError("등기부 표(표제부·갑구·을구)를 찾지 못했습니다")
+        raise RegistryReadError("PDF에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 인터넷등기소에서 발급한 등기부인지 확인해 주세요.")
     return RegistryDocument(rows, header_text, issued_text, page_count)

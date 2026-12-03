@@ -72,7 +72,7 @@ class OkExampleTests(unittest.TestCase):
                          set(OK_EXAMPLE["price_card"]) - {"other_tenant_deposits", "confidence_label"})
         self.assertEqual(set(self.r["data_status_item"]), set(OK_EXAMPLE["data_status"]["items"][0]))
         for flag in self.r["flags"]:
-            self.assertEqual(set(flag), set(OK_EXAMPLE["flags"][0]))
+            self.assertEqual(set(flag), set(OK_EXAMPLE["flags"][0]) - {"message"})  # message는 위험 등급 모듈이 붙임
         self.assertTrue(set(self.r["property"]) <= set(OK_EXAMPLE["property"]))
 
     def test_price_card_values_match_example(self):
@@ -92,7 +92,8 @@ class OkExampleTests(unittest.TestCase):
             self.assertEqual(prop[key], ex[key], key)
 
     def test_violation_check_flag_matches_example(self):
-        self.assertEqual(self.r["flags"], [OK_EXAMPLE["flags"][1]])
+        expected = {k: v for k, v in OK_EXAMPLE["flags"][1].items() if k != "message"}
+        self.assertEqual(self.r["flags"], [expected])
 
     def test_result_is_json_serializable(self):
         json.dumps(self.r, ensure_ascii=False)
@@ -107,7 +108,7 @@ class FailedExampleTests(unittest.TestCase):
         item = self.r["data_status_item"]
         self.assertEqual(item["status"], "failed")
         self.assertEqual(item["reason_code"], NO_TRADES)
-        self.assertTrue(item["reason"].startswith("신축 등으로 시세 확인 불가"))
+        self.assertTrue(item["reason"].startswith("준공 연도 기준 3년 이내인 새 건물"))
         self.assertEqual(self.r["detail"]["reason_code"], "NO_BUILDING_TRADES")
 
     def test_price_card_nulls_match_example(self):
@@ -118,7 +119,9 @@ class FailedExampleTests(unittest.TestCase):
 
     def test_flags_match_example(self):
         # SPECIAL_TERMS_CHECK_NEEDED는 위험 등급 모듈이 특약 추출 실패로 붙이는 신호
-        price_flags = [f for f in FAILED_EXAMPLE["flags"] if f["code"] != "SPECIAL_TERMS_CHECK_NEEDED"]
+        # message(쉬운 한 문장)는 위험 등급 모듈이 마지막에 붙이므로 시세 모듈 결과에는 없다
+        price_flags = [{k: v for k, v in f.items() if k != "message"}
+                       for f in FAILED_EXAMPLE["flags"] if f["code"] != "SPECIAL_TERMS_CHECK_NEEDED"]
         self.assertEqual(self.r["flags"], price_flags)
         self.assertEqual(self.r["property"]["address_key"], "1150010300-0456-0007")
         self.assertEqual(self.r["property"]["build_year"], 2025)
@@ -136,7 +139,7 @@ class FailureCodeTests(unittest.TestCase):
         self.assertEqual(r["flags"][-1]["code"], "VIOLATION_BUILDING_CHECK_NEEDED")
         # 시연 전 정리: 원문 오류는 화면용 reason에 넣지 않고 reason_detail에만 둔다
         item = r["data_status_item"]
-        self.assertEqual(item["reason"], "실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+        self.assertEqual(item["reason"], "실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요.")
         self.assertNotIn("API 오류", item["reason"])
         self.assertIn("10초 안에 응답이 없었습니다", item["reason_detail"])
 

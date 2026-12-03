@@ -118,13 +118,13 @@ class FakeOcrTest(unittest.TestCase):
         low = [(t, b, 0.5) for t, b, _ in basic_page()]
         r = self.run_pages([low])
         self.assertEqual(r["data_status_item"]["reason_code"], "PARSE_FAILED")
-        self.assertIn("신뢰도", r["data_status_item"]["reason"])
+        self.assertIn("사진 글자가 흐려", r["data_status_item"]["reason"])
 
     def test_missed_section_title_fails(self):
         p = [it for it in basic_page() if "을 구" not in it[0]]
         r = self.run_pages([p])
         self.assertEqual(r["data_status_item"]["reason_code"], "PARSE_FAILED")
-        self.assertIn("갑구·을구", r["data_status_item"]["reason"])
+        self.assertIn("갑구와 을구", r["data_status_item"]["reason"])
 
     def test_missing_rank_fails(self):
         # 갑구 1번 행을 통째로 놓치면 순위번호가 2부터 시작한다 -> 빠진 행이 있으니 판단보류
@@ -136,7 +136,7 @@ class FakeOcrTest(unittest.TestCase):
 
     def test_no_table(self):
         r = self.run_pages([[box("아무 글자", 100, 100)]])
-        self.assertIn("스캔", r["data_status_item"]["reason"])
+        self.assertIn("사진에서 등기부 표", r["data_status_item"]["reason"])
 
     def test_first_section_title_missed_fails(self):
         # 실제 폰 사진: 맨 위 "【갑 구】"의 【가 잘려 ".갑 구 1("로 읽힘 -> 제목으로 인정
@@ -146,7 +146,7 @@ class FakeOcrTest(unittest.TestCase):
         p = [it for it in basic_page() if "갑 구" not in it[0]]
         r = self.run_pages([p])
         self.assertEqual(r["data_status_item"]["reason_code"], "PARSE_FAILED")
-        self.assertIn("구 제목", r["data_status_item"]["reason"])
+        self.assertIn("표 위의 제목", r["data_status_item"]["reason"])
 
     # ---- 일부만 읽은 등기부는 "읽음"이 아니라 판단보류 (2026-12-01 흐린 사진에서 을구 1행만 읽고 선순위 0원으로 나온 문제) ----
 
@@ -173,7 +173,7 @@ class FakeOcrTest(unittest.TestCase):
     def test_gap_missing_fails(self):
         # 갑구(소유권)를 못 읽으면 가압류·압류를 확인할 수 없다
         p = [it for it in basic_page() if not 150 <= it[1][0][1] <= 330]
-        self.assert_failed(self.run_pages([p]), "갑구(소유권에 관한 사항)")
+        self.assert_failed(self.run_pages([p]), "소유자 기록(갑구)")
 
     def test_unread_page_fails(self):
         # 두 장 중 한 장을 하나도 못 읽으면 그 장의 권리를 놓친다

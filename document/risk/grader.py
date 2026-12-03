@@ -14,6 +14,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 
 from .address_match import compare as compare_address
+from .messages import add_messages
 from .config import (
     DEFAULT_CONFIG,
     GRADE_CAUTION,
@@ -224,9 +225,9 @@ def special_terms_part(st: dict | None) -> tuple[dict, dict | None]:
         if failed:
             # 일부 구역만 못 읽어도 데이터 상태는 실패(전체 incomplete). 어느 구역인지는 section_status로 구분
             return _status("special_terms", "failed", PARSE_FAILED,
-                           f"계약서 특약 중 {'·'.join(failed)}을 읽지 못했습니다. 그 부분의 특약 누락 여부는 판단 보류합니다."), block
+                           f"계약서 특약 중 {'·'.join(failed)}을 읽지 못해, 그 부분에 빠진 특약이 있는지는 판단하지 못했어요."), block
         return _status("special_terms", "ok"), block
-    reason = st.get("reason") or "계약서에서 특약 구역을 읽지 못했습니다. 특약 누락 여부는 판단 보류합니다."
+    reason = st.get("reason") or "계약서에서 특약 칸을 읽지 못해, 빠진 특약이 있는지는 판단하지 못했어요."
     return _status("special_terms", "failed", st.get("reason_code") or PARSE_FAILED, reason), block
 
 
@@ -329,8 +330,12 @@ def address_flags(address: dict | None, registry: dict | None) -> list[dict]:
     if cmp is None or cmp["match"]:
         return []
     what = "·".join(cmp["diff"])
-    return [_flag(REGISTRY_ADDRESS_MISMATCH, LEVEL_CHECK, None, None,
-                  f"주소 모듈 결과와 등기사항전부증명서 표제부의 {what}가 다름 (다른 집 등기부일 수 있어 등급 판단보류)")]
+    flag = _flag(REGISTRY_ADDRESS_MISMATCH, LEVEL_CHECK, None, None,
+                 f"주소 모듈 결과와 등기사항전부증명서 표제부의 {what}가 다름 (다른 집 등기부일 수 있어 등급 판단보류)")
+    last = ord(what[-1]) - 0xAC00
+    josa = "이" if 0 <= last < 11172 and last % 28 else "가"  # 받침이 있으면 "이"
+    flag["message"] = f"입력한 주소와 등기부 주소의 {what}{josa} 달라, 다른 집의 등기부일 수 있어요."
+    return [flag]
 
 
 def dedupe_unit_purpose(flags: list[dict], price: dict | None) -> list[dict]:
@@ -376,6 +381,8 @@ def build_analysis_result(
     flags = dedupe_unit_purpose(flags, price)
     flags = cap_low_confidence(flags, card.get("confidence"), config, exact_ratios(card))
     flags = sorted(flags, key=lambda f: -_rank(f["level"]))
+    # 신호마다 쉬운 한 문장(message). 등급 판정이 끝난 뒤 붙이므로 등급에는 영향 없음
+    flags = add_messages(flags)
 
     return {
         "analysis_id": analysis_id,
