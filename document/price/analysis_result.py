@@ -70,8 +70,8 @@ LEVEL_CHECK = "확인필요"
 log = logging.getLogger(__name__)
 
 # 실거래가 조회 실패 시 사용자에게 보여 줄 문장 (원문 오류 코드는 reason_detail과 로그에만)
-PRICE_API_UNAVAILABLE_MSG = "실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요."
-PRICE_PARSE_FAILED_MSG = "실거래가 정보를 받지 못했습니다. 잠시 후 다시 시도해 주세요."
+PRICE_API_UNAVAILABLE_MSG = "실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요."
+PRICE_PARSE_FAILED_MSG = "실거래가 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."
 
 VIOLATION_SOURCE = "공공데이터 건축물대장 API에 위반건축물 항목 없음, 건축물대장 열람본 확인 필요"
 
@@ -292,7 +292,7 @@ def analyze_price(
 
     if not (len(lawd_cd) == 5 and lawd_cd.isdigit()):
         return build_price_result(
-            None, failure=(ADDRESS_NOT_FOUND, f"시군구코드(법정동코드 앞 5자리)가 올바르지 않습니다: {lawd_cd!r}"), **common
+            None, failure=(ADDRESS_NOT_FOUND, "주소에서 지역을 찾지 못해 시세를 계산하지 못했어요. 주소를 다시 확인해 주세요."), **common
         )
     error: RuntimeError | None = None
     with track_cache_usage() as events:  # 캐시를 썼는지 모아서 data_source에 쓴다

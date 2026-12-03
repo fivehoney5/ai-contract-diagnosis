@@ -291,8 +291,8 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
             hm = _header_map([b.text for b in line])
             if hm and section is None:
                 # 구 제목을 못 읽은 채 표가 나오면 그 표의 권리를 통째로 놓친다 (어느 구인지 모름)
-                raise RegistryReadError("스캔본·사진에서 표 위의 구 제목(표제부·갑구·을구)을 읽지 못했습니다. "
-                                        "제목까지 화면에 들어오게 찍거나 PDF 원본을 올려 주세요.")
+                raise RegistryReadError("사진에서 표 위의 제목(표제부·갑구·을구)을 읽지 못했어요. "
+                                        "제목까지 나오게 찍거나 PDF 원본을 올려 주세요.")
             if hm:
                 flush()
                 page_read = True
@@ -321,16 +321,16 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         rank = r.cells.get("rank")
         if r.section in ("gap", "eul") and rank:
             if (r.section, rank) in seen:
-                raise RegistryReadError("스캔본·사진에서 갑구·을구 구분을 확실히 읽지 못했습니다. 더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+                raise RegistryReadError("사진에서 갑구와 을구를 확실히 나누지 못했어요. 더 선명하게 찍거나 PDF 원본을 올려 주세요.")
             seen.add((r.section, rank))
     # 순위번호는 구마다 1부터 빠짐없이 이어진다. 빠진 번호가 있으면 행을 놓친 것이므로 읽지 않는다
     for sec in ("gap", "eul"):
         mains = {_main_rank(r.cells.get("rank")) for r in rows if r.section == sec} - {None}
         if mains and mains != set(range(1, max(mains) + 1)):
-            raise RegistryReadError("스캔본·사진에서 순위번호 일부를 읽지 못했습니다 (빠진 행이 있을 수 있음). "
+            raise RegistryReadError("사진에서 순위번호 일부를 읽지 못해 빠진 줄이 있을 수 있어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
     if not any(r.section in ("gap", "eul", "title") for r in rows):
-        raise RegistryReadError("스캔본·사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했습니다. 더 밝고 반듯하게 찍어 주세요.")
+        raise RegistryReadError("사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 더 밝고 반듯하게 찍어 주세요.")
     score = round(sum(scores) / len(scores), 4) if scores else None
     return RegistryDocument(rows, header_text, issued_text, len(images)), score
 
@@ -340,23 +340,23 @@ def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread
     실제보다 안전하게 나오므로 판단보류(RegistryReadError)로 돌린다. 틀린 판정보다 판단보류가 낫다."""
     if unread_pages and n_pages > 1:
         pages = ", ".join(str(p) for p in unread_pages)
-        raise RegistryReadError(f"올린 사진·쪽 중 {pages}번째에서 등기부 표를 읽지 못했습니다. "
+        raise RegistryReadError(f"올린 사진 중 {pages}번째에서 등기부 표를 읽지 못했어요. "
                                 "그 쪽을 더 선명하게 다시 찍거나 PDF 원본을 올려 주세요.")
     if dropped:
-        raise RegistryReadError("스캔본·사진에서 표 머리글(순위번호·등기목적 등)을 읽지 못해 일부 표를 건너뛰었습니다. "
+        raise RegistryReadError("사진에서 표 머리글(순위번호·등기목적 등)을 읽지 못해 일부 표를 건너뛰었어요. "
                                 "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
     for sec, name in (("gap", "갑구"), ("eul", "을구")):
         sec_rows = [r for r in rows if r.section == sec]
         if sec in titles_seen and not sec_rows:
-            raise RegistryReadError(f"스캔본·사진에서 {name} 제목은 읽었지만 항목을 읽지 못했습니다. "
+            raise RegistryReadError(f"사진에서 {name} 제목은 읽었지만 내용을 읽지 못했어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
         # 구의 첫 행에 순위번호가 없으면 앞 행을 놓친 것이다 (순위번호를 못 읽은 행들이 한 행으로 뭉침)
         if sec_rows and not sec_rows[0].cells.get("rank"):
-            raise RegistryReadError(f"스캔본·사진에서 {name} 순위번호를 읽지 못했습니다 (행 구분을 알 수 없음). "
+            raise RegistryReadError(f"사진에서 {name} 순위번호를 읽지 못해 줄을 나눌 수 없어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
     # 갑구(소유권)는 모든 등기부에 있다. 못 읽었으면 가압류·압류 등을 확인할 수 없다
     if any(r.section in ("gap", "eul", "title") for r in rows) and not any(r.section == "gap" for r in rows):
-        raise RegistryReadError("스캔본·사진에서 갑구(소유권에 관한 사항)를 읽지 못했습니다. "
+        raise RegistryReadError("사진에서 소유자 기록(갑구)을 읽지 못했어요. "
                                 "갑구가 나온 쪽까지 모두 올려 주세요.")
 
 

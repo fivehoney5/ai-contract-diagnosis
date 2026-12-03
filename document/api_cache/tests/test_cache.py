@@ -303,7 +303,7 @@ class AnalyzePriceDataSourceTests(unittest.TestCase):
         r3 = self.run_price(cache, down)
         item = r3["data_status_item"]
         self.assertEqual((item["status"], item["data_source"]), ("ok", DATA_SOURCE_STALE))
-        self.assertIn("저장해 둔 데이터", item["reason"])
+        self.assertIn("저장해 둔 자료로 계산했어요", item["reason"])
         saved = datetime.fromisoformat(item["data_saved_at"])
         self.assertEqual(item["data_saved_at"][-6:], "+09:00")
         self.assertLess(abs(saved.timestamp() - time.time()), 60)
@@ -372,7 +372,7 @@ class AddressDefaultCacheTests(unittest.TestCase):
                     with mock.patch.object(juso_client.requests, "get", side_effect=requests.ConnectionError("x")):
                         r3 = resolve_address("노원로 532", api_key="T")
                     self.assertEqual(r3["status"], "ok")
-                    self.assertTrue(any("도로명주소 API 조회에 실패" in n for n in r3["notes"]))
+                    self.assertTrue(any("도로명주소 조회에 실패" in n for n in r3["notes"]))
                 finally:
                     store._default.pop(path, None)
 
