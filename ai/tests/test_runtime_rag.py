@@ -79,6 +79,25 @@ class RuntimeRagTests(unittest.TestCase):
                 self.assertIn(report["evidence"][0]["summary"], report["description"])
                 self.assertNotIn(report["evidence"][1]["summary"], report["description"])
 
+    def test_trust_generated_sentence_requires_supporting_primary_source(self):
+        original = analysis("특약 예시")
+        retrieve = make_retriever()
+        sentence = "서명 전에 신탁회사의 동의 여부를 먼저 확인해 주세요."
+        for source, text, accepted in (
+            ("guide:hug:trust-consent", sentence, True),
+            ("incident:hug:unfulfilled-release", sentence, False),
+            ("guide:hug:trust-consent", "이 보증금은 전액 돌려받아요.", False),
+        ):
+            with self.subTest(source=source, text=text):
+                result = enrich_analysis_result(
+                    original, retrieve=retrieve,
+                    compose=lambda _: {"evidence_ids": [source], "template_id": None, "explanation": text},
+                )["report_cards"][2]
+                self.assertEqual(result["evidence"][0]["id"], source)
+                self.assertEqual(text in result["description"], accepted)
+                if not accepted:
+                    self.assertIn(result["evidence"][0]["summary"], result["description"])
+
     def test_extra_risk_cards_attach_only_their_own_public_sources(self):
         original = analysis("특약 예시")
         expected = {
