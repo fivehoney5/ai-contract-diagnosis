@@ -307,6 +307,13 @@ function Report({ record }: { record: AnalysisRecord }) {
             </ul>
           </section>
 
+          <Link
+            to="/"
+            state={{ correction: { ...input, area_m2: prop?.exclusive_area_m2 ?? input.area_m2 } }}
+            className="btn btn--quiet btn--small"
+          >
+            입력값 고쳐 다시 분석하기
+          </Link>
           <Link to="/" className="btn btn--quiet btn--small">
             다른 서류 분석하기
           </Link>
