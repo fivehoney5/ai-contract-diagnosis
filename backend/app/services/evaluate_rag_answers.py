@@ -83,14 +83,39 @@ def make_generator(key, model, timeout, client):
     return generate
 
 
+def make_retrieval(method):
+    from functools import lru_cache
+
+    from ai.corpus_search import search_public_corpus
+
+    if method == "bm25":
+        return search_public_corpus
+
+    from sentence_transformers import CrossEncoder, SentenceTransformer
+    from ai.hybrid_search import HybridSearch, MODEL, RERANKER
+
+    encoder = SentenceTransformer(MODEL, local_files_only=True)
+    rerank = CrossEncoder(RERANKER, local_files_only=True).predict if method == "rerank" else None
+
+    @lru_cache(maxsize=None)
+    def index(source_type):
+        return HybridSearch(encoder.encode, source_type=source_type)
+
+    def retrieve(query, *, source_type, limit):
+        return index(source_type).search(query, limit=limit, rerank=rerank)
+
+    return retrieve
+
+
 def main():
-    from app.core.config import get_settings
 
     if str(ROOT) not in sys.path:
         sys.path.insert(0, str(ROOT))
-    from ai.corpus_search import search_public_corpus
+    from ai.evaluate_retrieval import measure
 
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--retrieval", choices=("bm25", "hybrid", "rerank"), default="bm25")
+    parser.add_argument("--retrieval-only", action="store_true", help="Score sources without calling Gemini")
     parser.add_argument("--case", help="Run just one labeled case by ID")
     parser.add_argument("--model", help="Override GEMINI_MODEL for this run")
     parser.add_argument("--out", type=Path, help="Also save the JSON report to this file")
@@ -100,23 +125,38 @@ def main():
         cases = [case for case in cases if case["id"] == args.case]
     if not cases:
         parser.error("No labeled case matched")
-    settings = get_settings()
-    key = (settings.gemini_api_key.get_secret_value() or settings.llm_api_key.get_secret_value()).strip()
-    model = (args.model or settings.gemini_model).strip()
-    if not (key and model):
-        parser.error("Configure a Gemini key and model before running the live evaluation")
-    with httpx.Client() as client:
-        try:
-            generate = make_generator(key, model, settings.gemini_timeout, client)
-        except ValueError as exc:
-            parser.error(str(exc))
-        rows = compare_answers(cases, retrieve=search_public_corpus, generate=generate)
-    result = {"model": model, "case_count": len(rows), "results": rows}
+    try:
+        retrieve = make_retrieval(args.retrieval)
+    except (ImportError, OSError, RuntimeError, ValueError):
+        parser.error("Prepare the local BGE models before running hybrid or rerank evaluation")
+
+    if args.retrieval_only:
+        def ranked_ids(source_type, query, limit):
+            return [item.id for item in retrieve(query, source_type=source_type, limit=limit)]
+
+        result = {"retrieval": args.retrieval, **measure(cases, ranked_ids, limit=3)}
+        exit_status = 0
+    else:
+        from app.core.config import get_settings
+
+        settings = get_settings()
+        key = (settings.gemini_api_key.get_secret_value() or settings.llm_api_key.get_secret_value()).strip()
+        model = (args.model or settings.gemini_model).strip()
+        if not (key and model):
+            parser.error("Configure a Gemini key and model before running the live evaluation")
+        with httpx.Client() as client:
+            try:
+                generate = make_generator(key, model, settings.gemini_timeout, client)
+            except ValueError as exc:
+                parser.error(str(exc))
+            rows = compare_answers(cases, retrieve=retrieve, generate=generate)
+        result = {"model": model, "retrieval": args.retrieval, "case_count": len(rows), "results": rows}
+        exit_status = int(any(row[name]["status"] != "ok" for row in rows for name in ("llm_only", "rag")))
     report = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.out is not None:
         args.out.write_text(report, encoding="utf-8")
     sys.stdout.buffer.write(report.encode("utf-8"))
-    return int(any(row[name]["status"] != "ok" for row in rows for name in ("llm_only", "rag")))
+    return exit_status
 
 
 if __name__ == "__main__":
