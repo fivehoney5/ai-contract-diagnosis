@@ -52,7 +52,8 @@
 | `registry_summary.senior_amount_missing_count` | 금액을 못 읽은 선순위 등기 건수. 1 이상이면 화면에 따로 표시 |
 | `registry_summary.ownership_transfer_count` | 말소되지 않은 소유권이전 등기 건수. 등기부 재확인에서 소유자가 바뀌었는지 비교할 때 씀 (이름은 넣지 않음) |
 | `registry_summary.last_ownership_date` | 가장 최근 소유권보존·이전 접수일 (`YYYY-MM-DD`). 없으면 `null` |
-| `flags[]` | 신호 하나당 객체 하나. `code`, `level`(`안전`, `주의`, `위험`, `확인필요`), `value`, `threshold`, `source` |
+| `flags[]` | 신호 하나당 객체 하나. `code`, `level`(`안전`, `주의`, `위험`, `확인필요`), `value`, `threshold`, `source`, `message` |
+| `flags[].message` | 화면 신호 카드 제목 밑에 보여 줄 쉬운 한 문장(해요체). 왜 위험한지를 전문 용어 없이 쓰고 `value`가 있으면 숫자를 넣음. 예: `"보증금이 집값의 83%라서, 집이 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요."` 할 일은 넣지 않음(화면 문구표·`report_cards.actions`에 있음). `source`는 근거라 '더 보기'로 보냄. 위험 등급 모듈(`document/risk/messages.py`)이 마지막에 붙이며 등급에는 영향 없음. 문장표에 없는 새 코드는 `null` |
 | `special_terms.extraction_status` | 특약 구역 추출 상태. `ok`, `failed`. 실패하면 AI는 누락 대신 판단 보류로 처리 |
 | `special_terms.section_text` | 마스킹을 마친 특약 구역 텍스트. 실패하면 `null` |
 | `special_terms.masked` | 개인정보(주민번호·전화·계좌·전자우편·당사자 이름) 마스킹 처리를 했는지. 개인정보가 하나도 없다는 보장은 아님 |
