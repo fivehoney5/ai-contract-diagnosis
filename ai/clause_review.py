@@ -1,4 +1,4 @@
-"""Review an extracted security-interest clause locally, without a model call."""
+"""Review extracted lease clauses locally, without a model call."""
 import json
 import re
 import sys
@@ -79,12 +79,25 @@ def review_extracted_clause(special_terms, *, retrieve=None):
             clauses.append(text)
 
     if any(_mentions_return_deferral(text) for text in clauses):
-        result = _review_required(
-            "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
-            "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
-        )
-        result["evidence"] = (evidence_for("return_delay", retrieve) if retrieve is not None else []) or resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
-        return result
+        return {
+            "status": "suggest_example",
+            "description": (
+                "보증금 반환 시기를 늦추거나 다음 임차인과 연결하는 표현이 있어요. "
+                "계약서 원본에서 반환 시점과 조건을 확인해 주세요."
+            ),
+            "suggestion": {
+                "label": "보증금 반환 특약 수정 예시",
+                "text": (
+                    "임대차가 종료되면 임대인은 임차인이 주택을 인도하는 것과 동시에 보증금을 반환한다. "
+                    "임대인은 새 임차인의 계약 체결이나 입주를 보증금 반환의 조건으로 삼지 않는다."
+                ),
+                "notice": "협의용 예시예요. 계약 원문과 반환 조건을 중개사 또는 법률 전문가와 함께 확인하세요.",
+            },
+            "evidence": (
+                (evidence_for("return_delay", retrieve) if retrieve is not None else [])
+                or resolve_evidence(DEPOSIT_RETURN_EVIDENCE)
+            ),
+        }
 
     related = [text for text in clauses if RELATED.search(text)]
     if related == [_normalize(SHORT_CLAUSE)]:
