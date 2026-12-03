@@ -4,6 +4,7 @@ import sys
 
 from .clause_review import review_extracted_clause
 from .grounded_explanation import rank_trust_evidence
+from .grounded_draft import apply_grounded_draft
 from .public_evidence import OTHER_TENANT_EVIDENCE, resolve_evidence
 from .registry_evidence import (
     load_registry_guides,
@@ -16,6 +17,7 @@ from .registry_evidence import (
     search_trust_guides,
 )
 from .report_retrieval import lease_right_citations
+from .runtime_retrieval import evidence_for
 
 
 def build_senior_burden_card(flag, price_card):
@@ -64,8 +66,11 @@ def build_registry_card(flag, evidence):
     }
 
 
+TRUST_DESCRIPTION = "분석한 등기부에서 신탁등기가 확인됐어요."
+
+
 def build_trust_card(flag, evidence, select_explanation=None):
-    description = "분석한 등기부에서 신탁등기가 확인됐어요."
+    description = TRUST_DESCRIPTION
     evidence = rank_trust_evidence(evidence, select_explanation)
     if evidence:
         description += f" {evidence[0]['summary']}"
@@ -79,7 +84,7 @@ def build_trust_card(flag, evidence, select_explanation=None):
     }
 
 
-def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None, select_explanation=None):
+def build_report(analysis, *, registry_guides=None, trust_guides=None, restriction_guides=None, lease_right_guides=None, select_explanation=None, retrieve=None, compose=None):
     cards = []
     seen = set()
     for flag in analysis.get("flags", []):
@@ -88,13 +93,21 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             continue
         seen.add(code)
         if code == "SENIOR_BURDEN_HIGH":
-            cards.append(build_senior_burden_card(flag, analysis.get("price_card") or {}))
+            card = build_senior_burden_card(flag, analysis.get("price_card") or {})
+            if retrieve is not None:
+                card["evidence"] = evidence_for("senior_burden", retrieve)
+            cards.append(card)
         elif code == "REGISTRY_OUTDATED":
             guides = load_registry_guides() if registry_guides is None else registry_guides
-            cards.append(build_registry_card(flag, search_registry_guides(guides)))
+            evidence = search_registry_guides(guides)
+            if registry_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("registry_recheck", retrieve))
+            cards.append(build_registry_card(flag, evidence))
         elif code == "OWNERSHIP_RESTRICTED":
             guides = load_restriction_guides() if restriction_guides is None else restriction_guides
             evidence = search_restriction_guides(guides)
+            if restriction_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("ownership_restriction", retrieve))
             count = flag.get("value")
             description = "분석한 등기부에서 소유권을 제한하는 등기 항목이 확인됐어요."
             if type(count) is int and count > 0:
@@ -111,7 +124,7 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             guides = load_lease_right_guides() if lease_right_guides is None else lease_right_guides
             evidence = search_lease_right_guides(guides)
             if lease_right_guides is None:
-                evidence.extend(lease_right_citations())
+                evidence.extend(lease_right_citations() if retrieve is None else evidence_for('lease', retrieve))
             cards.append({
                 "code": code,
                 "level": flag["level"],
@@ -122,7 +135,13 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
             })
         elif code == "TRUST_REGISTERED":
             guides = load_trust_guides() if trust_guides is None else trust_guides
-            cards.append(build_trust_card(flag, search_trust_guides(guides), select_explanation))
+            evidence = search_trust_guides(guides)
+            if trust_guides is None and retrieve is not None:
+                evidence.extend(evidence_for("trust", retrieve))
+            card = build_trust_card(flag, evidence, select_explanation if compose is None else None)
+            cards.append(apply_grounded_draft(
+                card, topic="trust", compose=compose, primary_summary_base=TRUST_DESCRIPTION,
+            ))
         elif code == "HIDDEN_SENIOR_CLAIM_CHECK_NEEDED":
             cards.append({
                 "code": code,
@@ -135,7 +154,8 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
                     "사진 등기부에서 건물 유형을 확인하기 어렵다면 표제부가 나온 쪽을 함께 올려 주세요.",
                     "확인한 합계를 업로드 화면의 「다른 세대의 선순위 보증금 합계」에 입력해 다시 분석해 주세요.",
                 ],
-                "evidence": resolve_evidence(OTHER_TENANT_EVIDENCE),
+                "evidence": (evidence_for("other_tenants", retrieve) if retrieve is not None else [])
+                or resolve_evidence(OTHER_TENANT_EVIDENCE),
             })
         elif code == "SPECIAL_TERMS_CHECK_NEEDED":
             cards.append({
@@ -154,11 +174,14 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
     }
 
 
-def enrich_analysis_result(analysis, *, select_explanation=None):
+def enrich_analysis_result(analysis, *, select_explanation=None, retrieve=None, compose=None):
     """Add report cards and local clause review before persisting the analysis."""
-    result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation)["report_cards"]}
+    result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation, retrieve=retrieve, compose=compose)["report_cards"]}
     if analysis.get("special_terms") is not None:
-        result["clause_review"] = review_extracted_clause(analysis["special_terms"])
+        review = review_extracted_clause(analysis["special_terms"], retrieve=retrieve)
+        if review.get("suggestion"):
+            review = apply_grounded_draft(review, topic="security_interest", compose=compose)
+        result["clause_review"] = review
     return result
 
 

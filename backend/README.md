@@ -40,6 +40,18 @@ uvicorn app.main:app --reload
 - 헬스체크: http://localhost:8000/api/health
 - API 문서(Swagger): http://localhost:8000/docs
 
+## Gemini 공개 근거 선택
+
+시연 서버의 저장소 루트 `.env`에 `GEMINI_API_KEY`와 해당 키의 프로젝트에서 `generateContent`를 지원하는 `GEMINI_MODEL` ID를 설정하고 서버를 재시작합니다. 기존 `LLM_API_KEY`를 이미 설정했다면 키 이름은 그대로 둘 수 있습니다. `GEMINI_TIMEOUT`은 선택 설정이며 기본 5초입니다.
+
+Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅니다. 모델이 목록 안의 ID를 반환하면 해당 공개 근거를 먼저 표시합니다. 키나 모델이 빠져 있거나 호출에 실패하면 기존 근거 순서를 사용합니다.
+
+### 리허설 모델 실제 호출 확인
+
+`backend/`에서 `python -m app.services.check_gemini --model gemini-3.5-flash-lite`를 실행합니다. 명령은 가상 신탁등기 신호와 공개 근거만 사용합니다. JSON의 `passed`, `finish_reason`, `model`, `accepted_public_ids`를 공유하면 됩니다. `order_changed`가 false여도 모델이 기존 첫 출처를 골라 결과가 확인됐으면 통과할 수 있습니다. 후보 ID의 적용, 정상 종료 여부는 별도로 확인합니다.
+
+`gemini-3.5-flash-lite`는 확인할 첫 후보입니다. 시연 프로젝트에서 `passed=true`로 확인한 ID를 `GEMINI_MODEL`에 설정합니다. 호출에 실패하면 HTTP 상태와 종료 이유로 권한·한도·모델 설정을 확인합니다. 출력에 키나 API 응답 원문은 포함되지 않습니다.
+
 ## 분석 요청 API
 
 업로드한 등기부·계약서와 입력값으로 `document/` 모듈을 순서대로 돌려 [분석 결과 형식](../docs/analysis-result.md) 하나를 만들고 저장합니다.
@@ -146,3 +158,11 @@ python -m app.collectors.precedents  # 대법원 판례 (LAW_API_OC 필요)
 ```bash
 pytest
 ```
+
+## 분석 요청의 RAG 검색
+
+`RAG_SEARCH_MODE`는 `bm25`(기본), `hybrid`, `rerank` 중 하나를 설정합니다. 하이브리드 모드는 [로컬 BGE 모델을 먼저 준비](../ai/hybrid-search.md)한 환경에서 사용합니다. 서버는 자료군별 임베딩을 최초 사용 시 메모리에 만들고 이후 요청에서 재사용합니다. 모델이 준비되지 않았거나 벡터 검색에 실패하면 BM25로 처리합니다.
+
+등기부 재확인, 소유권 제한, 선순위 부담률, 임차권등기, 다가구 보증금, 반환 유예, 신탁등기 및 담보권 제한 예시는 공개 검색어로만 조회합니다. 법령·백문백답에 더해 국가법령정보센터 판례, HUG 피해 유형 사례, 법무부 표준계약서의 검토된 요약을 사용합니다.
+
+Gemini 응답은 공개 근거 ID와 검토용 예시 ID로 검증합니다. 화면에는 승인한 자료의 설명과 표준계약서 예시를 조합해 표시합니다. 반환 유예에는 원본 확인 안내와 근거만 표시합니다.

@@ -11,7 +11,7 @@ from pathlib import Path
 from .registry_evidence import _tokens
 
 KNOWLEDGE_BASE = Path(__file__).resolve().parents[1] / "data" / "knowledge_base"
-COLLECTIONS = {"law": "laws", "qna": "qna"}
+COLLECTIONS = {"law": "laws", "qna": "qna", "case": "cases", "precedent": "precedents", "incident": "incidents", "template": "templates"}
 
 
 @dataclass(frozen=True)
@@ -67,8 +67,13 @@ def _read_records(root, source_type):
                 if source_type == "law":
                     title = f"{raw['law_name']} {raw['article']} {raw['article_title'] or ''}".strip()
                     body = raw["text"]
-                else:
+                elif source_type == "qna":
                     title, body = raw["question"], raw["answer"]
+                elif source_type == "precedent":
+                    title = f"{raw['case_no']} {raw['case_name']}"
+                    body = raw["text"]
+                else:
+                    title, body = raw["title"], raw["text"]
                 record_id, url = raw["id"], raw["url"]
                 if not all(isinstance(value, str) and value.strip() for value in (record_id, title, body, url)):
                     raise ValueError("required text field is empty or invalid")
