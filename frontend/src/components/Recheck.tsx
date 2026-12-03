@@ -28,13 +28,14 @@ function RecheckReminder() {
       return
     }
     setError('')
+    const uid = globalThis.crypto?.randomUUID?.() ?? `${now.getTime()}-${Math.random().toString(36).slice(2)}`
     const stamp = (date: Date) => date.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z')
     const calendar = [
       'BEGIN:VCALENDAR',
       'VERSION:2.0',
       'PRODID:-//Contract Risk Diagnosis//Registry Reminder//KO',
       'BEGIN:VEVENT',
-      `UID:${crypto.randomUUID()}@contract-risk-diagnosis`,
+      `UID:${uid}@contract-risk-diagnosis`,
       `DTSTAMP:${stamp(now)}`,
       `DTSTART:${stamp(payment)}`,
       'SUMMARY:잔금 송금 전 등기부 재확인',
