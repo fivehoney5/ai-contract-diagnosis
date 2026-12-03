@@ -3,14 +3,21 @@ import logging
 from functools import lru_cache
 from threading import Lock
 
-from .corpus_search import search_public_corpus
+from .corpus_search import COLLECTIONS, search_public_corpus
 from .hybrid_search import HybridSearch, MODEL, RERANKER
 from .public_evidence import DEPOSIT_RETURN_EVIDENCE, OTHER_TENANT_EVIDENCE
 from .report_retrieval import LEASE_RIGHT_SOURCES
 
 logger = logging.getLogger(__name__)
 TOPICS = {
-    "lease": LEASE_RIGHT_SOURCES,
+    "lease": (*LEASE_RIGHT_SOURCES, (
+        "precedent", "2024다326398 임차권등기 대항력 점유 상실", {
+            "prec:605771": (
+                "임차권등기를 마치기 전에 이사해 기존 대항력을 잃은 사건이에요. "
+                "대법원은 나중에 등기를 마쳐도 이전 대항력이 소급해 되살아나지는 않는다고 판단했습니다."
+            ),
+        },
+    )),
     "registry_recheck": (("incident", "잔금 지급 직전 등기부 재확인 당일 임대인 변경 주택담보대출", {
         "incident:hug:same-day-owner-change": None,
     }),),
@@ -44,7 +51,7 @@ def make_retriever(mode="bm25"):
         reranker = CrossEncoder(RERANKER, local_files_only=True) if mode == "rerank" else None
         return encoder.encode, reranker.predict if reranker else None
 
-    @lru_cache(maxsize=5)
+    @lru_cache(maxsize=len(COLLECTIONS))
     def index(source_type):
         try:
             encode, rerank = models()
