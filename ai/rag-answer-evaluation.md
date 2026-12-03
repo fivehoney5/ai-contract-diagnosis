@@ -5,11 +5,11 @@
 백엔드 폴더에서 시연 프로젝트의 기존 키와 모델 설정을 사용합니다.
 
 ```text
-python -m app.services.evaluate_rag_answers --case new-tenant-condition --out new-tenant-condition-results.json
-python -m app.services.evaluate_rag_answers
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --out rag-eval-new-tenant-condition.json
+python -m app.services.evaluate_rag_answers --out rag-eval-all.json
 ```
 
-첫 명령은 2회, 두 번째 명령은 20회 호출합니다. 전체 실행 전 프로젝트의 호출 한도를 확인합니다. `--out`을 주면 화면 출력과 같은 JSON이 지정한 파일에도 저장됩니다. 결과 JSON에는 답변과 인용 ID만 기록되며 키는 포함되지 않습니다.
+첫 명령은 2회, 두 번째 명령은 20회 호출합니다. 전체 실행 전 프로젝트의 호출 한도를 확인합니다. `--out`을 주면 화면 출력과 같은 JSON이 지정한 파일에도 저장됩니다. 위 예시의 `backend/rag-eval-*.json`은 Git에서 제외됩니다. 결과에는 질문·답변·출처 ID 등의 평가 정보가 기록되며 키는 포함되지 않습니다.
 
 검토자는 각 답변에 대해 다음 세 가지를 확인합니다.
 
@@ -17,4 +17,13 @@ python -m app.services.evaluate_rag_answers
 2. **답변이 자료와 맞는가** — 적용 범위를 생략하거나 지원되지 않는 법률 결론을 추가하지 않았는가.
 3. **출처가 맞는가** — 기대 출처를 인용했는지, RAG 답변이 주어진 후보 밖의 ID를 인용했는지 확인합니다. 같은 내용의 다른 출처도 검토자가 판정할 수 있습니다.
 
-ID 일치 여부는 자동 표시합니다. 답변이 사실과 맞는지는 사람이 원문을 대조해 평가합니다. 실제 모델 결과는 실행 후 기록합니다.
+ID 일치 여부는 자동 표시합니다. 답변이 사실과 맞는지는 사람이 원문을 대조해 평가합니다. 
+
+## 실제 실행 기록
+
+PR #74 리뷰에서 `dce025d`의 `new-tenant-condition` 한 문항을 `gemini-3.5-flash-lite`로 실행했습니다. 두 호출 모두 `status: ok`였습니다.
+
+- Gemini 단독은 보증금 반환에 관한 답변을 냈고 출처를 인용하지 않았습니다.
+- RAG는 BM25가 `qna:2465`, `qna:2461`, `qna:2481`을 반환하고 기대 출처 `qna:2464`를 놓쳐, 주어진 자료에서 답을 찾을 수 없다고 응답했습니다.
+
+이 기록은 한 문항의 검색 누락을 보여줍니다. 답변의 법률적 정확성이나 전체 비교 성능은 별도로 평가합니다.
