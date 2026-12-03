@@ -10,7 +10,7 @@ python -m ai.evaluate_retrieval --cases ai/eval/retrieval_followup_cases.json --
 | 검색 방식 | Hit@3 | MRR@3 |
 | --- | ---: | ---: |
 | 기존 BM25 | 4/8 | 0.417 |
-| #78 검색어 보강 | 4/8 | 0.417 |
+| #80 첫 검색어 보강 | 4/8 | 0.417 |
 | #80 네 주제 표현 보강 | 8/8 | 0.917 |
 
 ## 최신 BM25 결과
