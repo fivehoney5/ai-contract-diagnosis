@@ -38,6 +38,10 @@ _FLOOR_RE = re.compile(r"(?:^|[\s,])(?:지하\s*)?\d+\s*층(?=\s|$)")
 _PAREN_RE = re.compile(r"\([^)]*\)")
 # 검색 결과가 0건이면 "...로 12-3" 또는 "...동 산 12-3"까지만 잘라서 한 번 더 찾는다 (뒤에 붙은 건물명 등 제거)
 _CORE_RE = re.compile(r"^(.*?(?:로|길)\s*\d+(?:-\d+)?|.*?(?:동|리|가)\s*(?:산\s*)?\d+(?:-\d+)?)(?=\s|$)")
+# 검색어 속 도로명+건물번호("노해로 508", "동일로218길 12-3")와 법정동+지번("상계동 720", "개화동 산 12-3").
+# 이름은 공백으로 나뉜 한 덩어리 전체를 잡아 "새노해로"가 "노해로"로 읽히지 않게 한다.
+_ROAD_NUM_RE = re.compile(r"(?:^|\s)(\S+?(?:로|길))\s*(\d+)(?:-(\d+))?(?=\s|$)")
+_JIBUN_NUM_RE = re.compile(r"(?:^|\s)(\S+?(?:동|리|가))\s*(산\s*)?(\d+)(?:-(\d+))?(?=\s|$)")
 
 
 def split_unit(text: str) -> tuple[str, str | None, str | None]:
@@ -146,6 +150,34 @@ def _pick_building(group: list[dict], input_text: str, unit_dong: str | None, no
     return address
 
 
+def _int(value) -> int | None:
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return None
+
+
+def _exact_match(j: dict, keyword: str) -> bool:
+    """API juso 항목의 도로명+건물번호(본번·부번)나 법정동+지번이 검색어와 정확히 같은지 본다.
+
+    "노해로 508"로 찾으면 API가 "노해로 508-2"도 같이 주므로, 번호까지 같은 후보만 남기려고 쓴다.
+    이름과 번호를 한 쌍으로 비교한다 (이름이 부분만 같으면 일치로 보지 않음).
+    """
+    road = (_compact(j.get("rn")), _int(j.get("buldMnnm")), _int(j.get("buldSlno")) or 0)
+    if road[0]:
+        for m in _ROAD_NUM_RE.finditer(keyword):
+            if (m.group(1), int(m.group(2)), int(m.group(3) or 0)) == road:
+                return True
+    area = _compact(j.get("liNm")) or _compact(j.get("emdNm"))
+    lot = (area, "1" if str(j.get("mtYn", "0")).strip() == "1" else "0",
+           _int(j.get("lnbrMnnm")), _int(j.get("lnbrSlno")) or 0)
+    if area:
+        for m in _JIBUN_NUM_RE.finditer(keyword):
+            if (m.group(1), "1" if m.group(2) else "0", int(m.group(3)), int(m.group(4) or 0)) == lot:
+                return True
+    return False
+
+
 def _lot_id(addr: dict) -> tuple:
     return addr["bjdong_cd"], addr["plat_gb"], addr["bun"], addr["ji"]
 
@@ -216,11 +248,13 @@ def resolve_address(
 
     try:
         with track_cache_usage() as events:
+            searched = keyword
             total, juso = _search(keyword, api_key, session, cache)
             if total == 0:
                 m = _CORE_RE.match(keyword)
                 core = m.group(1).strip() if m else ""
                 if core and core != keyword:
+                    searched = core
                     total, juso = _search(core, api_key, session, cache)
                     if total:
                         notes.append(f"'{keyword}'로 찾지 못해 '{core}'로 다시 찾음")
@@ -245,6 +279,16 @@ def resolve_address(
     lots: dict[tuple, list[dict]] = {}
     for a in addrs:
         lots.setdefault(_lot_id(a), []).append(a)
+
+    if len(lots) > 1 and total <= len(juso):
+        # 후보가 여러 지번이어도 입력한 건물번호·지번과 정확히 같은 지번이 하나뿐이면 그 지번을 쓴다
+        exact: dict[tuple, list[dict]] = {}
+        for j, a in zip(juso, addrs):
+            if _exact_match(j, searched):
+                exact.setdefault(_lot_id(a), []).append(a)
+        if len(exact) == 1:
+            notes.append(f"주소 후보 {total}건 중 입력한 번호와 정확히 같은 후보를 고름 ({next(iter(exact.values()))[0]['jibun_address']})")
+            lots = exact
 
     if len(lots) > 1 or total > len(juso):
         firsts = [group[0] for group in lots.values()][:MAX_CANDIDATES]

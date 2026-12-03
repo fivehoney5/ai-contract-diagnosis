@@ -29,6 +29,15 @@ def juso(adm="1168010100", mt="0", bun="123", ji="0", emd="역삼동", bd="테�
     }
 
 
+def sanggye(buld, buld_sub, bun, ji, rn="노해로", bd="상계주공6단지아파트"):
+    """도로명·건물번호까지 든 상계동 juso 항목 (시연 6번 주소)."""
+    j = juso(adm="1135010500", bun=bun, ji=ji, emd="상계동", bd=bd,
+             road=f"서울특별시 노원구 {rn} {buld}" + (f"-{buld_sub}" if buld_sub != "0" else ""),
+             jibun_addr=f"서울특별시 노원구 상계동 {bun}" + (f"-{ji}" if ji != "0" else ""), mgt=f"M{bun}-{ji}")
+    j.update(rn=rn, buldMnnm=buld, buldSlno=buld_sub)
+    return j
+
+
 def body(items, code="0", msg="정상", total=None):
     return {"results": {"common": {
         "errorCode": code, "errorMessage": msg,
@@ -131,6 +140,29 @@ class ResolveOkTests(unittest.TestCase):
         r, _ = run("역삼동 123", FakeResp(body(items)))
         self.assertIsNone(r["address"]["building_mgmt_no"])
 
+    def test_road_number_exact_match_picked(self):
+        # "노해로 508"로 찾으면 API가 "노해로 508-2"(다른 지번)도 같이 준다
+        items = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        for text in ("서울특별시 노원구 노해로 508", "노해로 508 626동 1003호"):
+            r, _ = run(text, FakeResp(body(items)))
+            self.assertEqual(r["status"], "ok", text)
+            self.assertEqual(r["address"]["address_key"], "1135010500-0720-0000")
+            self.assertEqual(r["address"]["building_name"], "상계주공6단지아파트")
+            self.assertTrue(any("정확히 같은" in n for n in r["notes"]))
+
+    def test_road_sub_number_exact_match_picked(self):
+        items = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        r, _ = run("노해로 508-2", FakeResp(body(items)))
+        self.assertEqual(r["address"]["address_key"], "1135010500-0719-0001")
+
+    def test_jibun_exact_match_picked(self):
+        items = [sanggye("508", "0", "720", "0"), sanggye("421", "0", "720", "7", rn="동일로", bd="상가"),
+                 sanggye("506", "0", "720", "6"), sanggye("47", "0", "721", "0", rn="한글비석로216길")]
+        r, _ = run("노원구 상계동 720 626동 1003호", FakeResp(body(items)))
+        self.assertEqual(r["status"], "ok")
+        self.assertEqual(r["address"]["address_key"], "1135010500-0720-0000")
+        self.assertEqual(r["address"]["dong_nm"], "626동")
+
     def test_single_building_has_empty_candidates(self):
         r, _ = run("테헤란로 152", FakeResp(body([juso()])))
         self.assertEqual(r["address"]["building_candidates"], [])
@@ -187,6 +219,36 @@ class ResolveFailTests(unittest.TestCase):
 
     def test_more_results_than_page_is_ambiguous(self):
         r, _ = run("역삼동 123", FakeResp(body([juso()], total=40)))
+        self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_two_exact_matches_stay_ambiguous(self):
+        # 같은 번호가 지상·지하처럼 두 지번에 있으면 고르지 않는다
+        items = [sanggye("508", "0", "720", "0"), sanggye("508", "0", "719", "1", bd="")]
+        r, _ = run("노해로 508", FakeResp(body(items)))
+        self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_no_exact_match_stays_ambiguous(self):
+        items = [sanggye("508", "1", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        r, _ = run("노해로 508", FakeResp(body(items)))
+        self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_partial_name_match_stays_ambiguous(self):
+        # "새노해로"·"새상계동"(가상 입력)의 일부가 후보 이름과 같아도 고르지 않는다
+        road = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        lots = [sanggye("508", "0", "720", "0"), sanggye("506", "0", "720", "6")]
+        for text, items in (("새노해로 508", road), ("새상계동 720", lots)):
+            r, _ = run(text, FakeResp(body(items)))
+            self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_name_and_number_must_match_together(self):
+        # 다른 길 이름 뒤의 번호가 후보 번호와 같아도 고르지 않는다
+        items = [sanggye("508", "0", "720", "0"), sanggye("44", "0", "720", "2", rn="한글비석로218길")]
+        r, _ = run("한글비석로 508", FakeResp(body(items)))
+        self.assertFailed(r, ADDRESS_NOT_FOUND)
+
+    def test_exact_match_not_used_when_more_than_page(self):
+        items = [sanggye("508", "0", "720", "0"), sanggye("508", "2", "719", "1", bd="가로판매대")]
+        r, _ = run("노해로 508", FakeResp(body(items, total=40)))
         self.assertFailed(r, ADDRESS_NOT_FOUND)
 
     def test_empty_input(self):
