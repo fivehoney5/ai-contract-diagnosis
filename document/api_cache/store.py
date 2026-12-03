@@ -195,7 +195,7 @@ def summarize_events(events: list[CacheEvent]) -> tuple[str | None, str | None]:
     if stale:
         oldest = min(e.saved_at for e in stale if e.saved_at is not None)
         when = datetime.fromtimestamp(oldest).strftime("%Y-%m-%d %H:%M")
-        return DATA_SOURCE_STALE, f"공공 API 조회에 실패해 저장해 둔 데이터({when} 저장)를 사용했습니다"
+        return DATA_SOURCE_STALE, f"공공 데이터 조회에 실패해 {when}에 저장해 둔 자료로 계산했어요."
     if all(e.source == DATA_SOURCE_CACHE for e in events):
         return DATA_SOURCE_CACHE, None
     return DATA_SOURCE_API, None

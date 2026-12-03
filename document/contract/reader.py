@@ -178,11 +178,11 @@ def read_pdf(source, engine=None) -> ContractPages:
     try:
         import pdfplumber
     except ImportError as e:
-        raise ContractReadError("pdfplumber가 설치되어 있지 않습니다 (pip install -r document/contract/requirements.txt)") from e
+        raise ContractReadError("지금은 PDF를 읽을 수 없어요. 잠시 후 다시 시도해 주세요.") from e
     try:
         pdf = pdfplumber.open(source)
     except Exception as e:
-        raise ContractReadError("PDF를 열 수 없습니다 (손상되었거나 암호가 걸린 파일)") from e
+        raise ContractReadError("PDF를 열 수 없어요. 손상되었거나 암호가 걸린 파일인지 확인해 주세요.") from e
     lines: list[Line] = []
     kinds = set()
     with pdf:
@@ -206,12 +206,12 @@ def _open_image(src):
     try:
         from PIL import Image, ImageOps
     except ImportError as e:
-        raise ContractReadError("Pillow가 설치되어 있지 않습니다") from e
+        raise ContractReadError("지금은 사진을 읽을 수 없어요. PDF 파일을 올려 주세요.") from e
     try:
         img = Image.open(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else src)
         return ImageOps.exif_transpose(img)  # 휴대폰 사진의 회전 정보 반영
     except Exception as e:
-        raise ContractReadError("그림 파일을 열 수 없습니다") from e
+        raise ContractReadError("사진 파일을 열 수 없어요. 파일이 손상되지 않았는지 확인해 주세요.") from e
 
 
 def _kind(src) -> str:
@@ -223,7 +223,7 @@ def _kind(src) -> str:
             return "pdf"
         if ext in IMAGE_EXTS:
             return "image"
-        raise ContractReadError(f"지원하지 않는 파일 형식입니다 ({ext or '확장자 없음'}). PDF 또는 사진을 올려 주세요.")
+        raise ContractReadError(f"지원하지 않는 파일 형식이에요 ({ext or '확장자 없음'}). PDF 또는 사진을 올려 주세요.")
     head = src.read(5)
     src.seek(0)
     return "pdf" if head == b"%PDF-" else "image"
@@ -234,7 +234,7 @@ def read_contract(sources, engine=None) -> ContractPages:
     if not isinstance(sources, (list, tuple)):
         sources = [sources]
     if not sources:
-        raise ContractReadError("파일이 없습니다")
+        raise ContractReadError("올린 파일이 없어요.")
     lines: list[Line] = []
     kinds = set()
     page_no = 0

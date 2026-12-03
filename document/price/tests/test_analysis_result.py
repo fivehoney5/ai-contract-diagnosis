@@ -108,7 +108,7 @@ class FailedExampleTests(unittest.TestCase):
         item = self.r["data_status_item"]
         self.assertEqual(item["status"], "failed")
         self.assertEqual(item["reason_code"], NO_TRADES)
-        self.assertTrue(item["reason"].startswith("신축 등으로 시세 확인 불가"))
+        self.assertTrue(item["reason"].startswith("준공 연도 기준 3년 이내인 새 건물"))
         self.assertEqual(self.r["detail"]["reason_code"], "NO_BUILDING_TRADES")
 
     def test_price_card_nulls_match_example(self):
@@ -139,7 +139,7 @@ class FailureCodeTests(unittest.TestCase):
         self.assertEqual(r["flags"][-1]["code"], "VIOLATION_BUILDING_CHECK_NEEDED")
         # 시연 전 정리: 원문 오류는 화면용 reason에 넣지 않고 reason_detail에만 둔다
         item = r["data_status_item"]
-        self.assertEqual(item["reason"], "실거래가 서비스에 일시적으로 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.")
+        self.assertEqual(item["reason"], "실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요.")
         self.assertNotIn("API 오류", item["reason"])
         self.assertIn("10초 안에 응답이 없었습니다", item["reason_detail"])
 
