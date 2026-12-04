@@ -73,8 +73,8 @@ function Report({ record }: { record: AnalysisRecord }) {
   const r = record.result
   const input = record.input
   const prop = r.property
-  const registryArea = prop?.exclusive_area_m2
-  const displayedArea = input.area_m2 ?? registryArea
+  const registryArea = prop?.registry_exclusive_area_m2
+  const displayedArea = input.area_m2 ?? prop?.exclusive_area_m2
   const areaMismatch = input.area_m2 != null && registryArea != null && Math.abs(input.area_m2 - registryArea) >= 0.005
   const card = r.price_card
   const reg = r.registry_summary
