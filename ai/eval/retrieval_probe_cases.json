@@ -1,0 +1,8 @@
+[
+  {"id":"probe-other-deposits-a","source_type":"law","query":"먼저 입주한 집들의 전세금은 어디서 조회해요?","expected_ids":["law:001248:제3조의6"]},
+  {"id":"probe-other-deposits-b","source_type":"law","query":"다가구에 살고 있는 분들에게 세를 얼마나 줬는지 계약 전에 확인할 수 있나요?","expected_ids":["law:001248:제3조의6"]},
+  {"id":"probe-move-before-refund-a","source_type":"law","query":"집을 비워야 하는데 전세금을 아직 받지 못했어요. 이사하면 지금 순위를 잃나요?","expected_ids":["law:001248:제3조의3"]},
+  {"id":"probe-move-before-refund-b","source_type":"law","query":"기간 만료 후 보증금을 못 받았습니다. 이사 전에 법원에 신청하는 절차가 있나요?","expected_ids":["law:001248:제3조의3"]},
+  {"id":"probe-new-tenant-a","source_type":"qna","query":"새 세입자가 들어오기 전에는 보증금 반환을 못 해 준다고 합니다.","expected_ids":["qna:2464"]},
+  {"id":"probe-new-tenant-b","source_type":"qna","query":"제 뒤에 들어올 사람이 없다고 전세금을 돌려주지 않아요.","expected_ids":["qna:2464"]}
+]
