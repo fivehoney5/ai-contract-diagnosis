@@ -94,9 +94,13 @@ class AnalysisEngine:
         else:
             notes.append("등기부가 없어 선순위 권리를 확인하지 않았어요.")
 
+        registry_area = None
+        if registry and registry.get("data_status_item", {}).get("status") == "ok":
+            registry_area = (registry.get("property") or {}).get("exclusive_area_m2")
+
         area = data.area_m2
-        if area is None and registry and registry.get("data_status_item", {}).get("status") == "ok":
-            area = (registry.get("property") or {}).get("exclusive_area_m2")
+        if area is None:
+            area = registry_area
             if area is not None:
                 notes.append(f"전용면적은 등기부 값({area}㎡)을 썼어요.")
 
@@ -128,6 +132,8 @@ class AnalysisEngine:
             other_tenant_deposits=data.other_tenant_deposits,
             analysis_id=analysis_id,
         )
+        if result.get("property") is not None:
+            result["property"] = {**result["property"], "registry_exclusive_area_m2": registry_area}
         if data.other_tenant_deposits is not None:
             notes.append(_other_tenant_note(result, data.other_tenant_deposits))
         if self.enrich_report is not None:

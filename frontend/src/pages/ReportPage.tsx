@@ -73,6 +73,9 @@ function Report({ record }: { record: AnalysisRecord }) {
   const r = record.result
   const input = record.input
   const prop = r.property
+  const registryArea = prop?.registry_exclusive_area_m2
+  const displayedArea = input.area_m2 ?? prop?.exclusive_area_m2
+  const areaMismatch = input.area_m2 != null && registryArea != null && Math.abs(input.area_m2 - registryArea) >= 0.005
   const card = r.price_card
   const reg = r.registry_summary
   const signals = r.flags.filter((f) => f.level !== '확인필요')
@@ -103,10 +106,10 @@ function Report({ record }: { record: AnalysisRecord }) {
               <dt>유형</dt>
               <dd>{prop?.housing_type ?? input.property_type}</dd>
             </div>
-            {(prop?.exclusive_area_m2 ?? input.area_m2) && (
+            {displayedArea != null && (
               <div>
-                <dt>전용면적</dt>
-                <dd>{prop?.exclusive_area_m2 ?? input.area_m2}㎡</dd>
+                <dt>{input.area_m2 != null ? '입력 전용면적' : '전용면적'}</dt>
+                <dd>{displayedArea}㎡</dd>
               </div>
             )}
             {prop?.build_year && (
@@ -307,9 +310,15 @@ function Report({ record }: { record: AnalysisRecord }) {
             </ul>
           </section>
 
+          {areaMismatch && (
+            <p role="note">
+              입력한 전용면적은 {input.area_m2}㎡이고 등기부에서 읽은 값은 {registryArea}㎡예요.
+              시세 계산에는 입력값을 우선 사용해요. 원본을 확인한 뒤 필요한 경우 값을 고쳐 다시 분석해 주세요.
+            </p>
+          )}
           <Link
             to="/"
-            state={{ correction: { ...input, area_m2: prop?.exclusive_area_m2 ?? input.area_m2 } }}
+            state={{ correction: { ...input, area_m2: displayedArea } }}
             className="btn btn--quiet btn--small"
           >
             입력값 고쳐 다시 분석하기
