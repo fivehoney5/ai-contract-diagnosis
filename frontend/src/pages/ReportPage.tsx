@@ -30,9 +30,13 @@ const BAND_LABEL: Record<Tone, string> = { safe: '안전 구간', caution: '주�
  * 구간은 등급 모듈이 이미 정한 신호(JEONSE_RATIO_HIGH·SENIOR_BURDEN_HIGH)의 level을 따른다.
  * 반올림 전 값으로 판정하고, 시세 신뢰도가 낮으면 위험을 주의로 낮추므로 화면에서 70%·80%를 다시 비교하지 않는다.
  * 신호가 없으면 70% 미만이라 안전.
+ *
+ * 등급이 판단보류이면 칠하지 않는다 (PR #90 리뷰). 다른 세대 보증금을 몰라(HIDDEN_SENIOR_CLAIM_CHECK_NEEDED)
+ * 등기부 선순위만으로 계산했거나, 주소가 달라(REGISTRY_ADDRESS_MISMATCH) 다른 집 등기부일 수 있어
+ * 비율 신호가 없다고 70% 미만이라고 볼 수 없다. 이때 초록 「안전 구간」은 위의 판단보류 안내와 어긋난다.
  */
-function ratioTone(flags: Flag[], code: string, value: number | null): Tone | null {
-  if (value === null) return null
+function ratioTone(flags: Flag[], code: string, value: number | null, hold: boolean): Tone | null {
+  if (value === null || hold) return null
   const flag = flags.find((f) => f.code === code)
   return flag ? toneOfLevel(flag.level) : 'safe'
 }
@@ -256,14 +260,14 @@ function Report({ record }: { record: AnalysisRecord }) {
                   </div>
                   <div>
                     <dt>전세가율 (보증금 ÷ 시세)</dt>
-                    <RatioValue value={card.jeonse_ratio} tone={ratioTone(r.flags, 'JEONSE_RATIO_HIGH', card.jeonse_ratio)} />
+                    <RatioValue value={card.jeonse_ratio} tone={ratioTone(r.flags, 'JEONSE_RATIO_HIGH', card.jeonse_ratio, hold)} />
                     <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                   </div>
                   <div className="is-key">
                     <dt>선순위 부담률 ((선순위 + 보증금) ÷ 시세)</dt>
                     <RatioValue
                       value={card.senior_burden_ratio}
-                      tone={ratioTone(r.flags, 'SENIOR_BURDEN_HIGH', card.senior_burden_ratio)}
+                      tone={ratioTone(r.flags, 'SENIOR_BURDEN_HIGH', card.senior_burden_ratio, hold)}
                     />
                     <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                     {/* HUG 자료는 선순위 부담률에만 붙는 참고 출처다. 서비스 등급이 HUG 공식 판정으로 읽히지 않게 따로 적는다 */}
