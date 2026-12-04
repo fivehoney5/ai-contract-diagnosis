@@ -109,7 +109,7 @@ def review_extracted_clause(special_terms, *, retrieve=None):
         evidence = resolve_evidence({
             "law:001248:제3조의7": (
                 "임대인은 계약을 체결할 때 국세·지방세 납세증명서를 제시해야 해요. "
-                "계약 전에 미납국세와 미납지방세 열람에 각각 동의하면 제시를 대신할 수 있어요."
+                "계약 전에 미납국세와 체납액, 미납지방세를 열람하는 데 각각 동의하면 제시를 대신할 수 있어요."
             ),
         })
         if not evidence:
@@ -119,7 +119,7 @@ def review_extracted_clause(special_terms, *, retrieve=None):
             "description": description,
             "suggestion": {
                 "label": "납세증명서 확인 특약 수정 예시",
-                "text": "임대인은 계약 체결 시 국세·지방세 납세증명서를 임차인에게 제시한다. 계약 체결 전에 임대인이 미납국세와 미납지방세 열람에 각각 동의한 경우 그 동의로 제시를 대신할 수 있다.",
+                "text": "임대인은 계약 체결 시 국세·지방세 납세증명서를 임차인에게 제시한다. 계약 체결 전에 임대인이 미납국세와 체납액, 미납지방세를 열람하는 데 각각 동의한 경우 그 동의로 제시를 대신할 수 있다.",
                 "notice": "협의용 예시예요. 계약 원문과 확인 방법을 중개사 또는 법률 전문가와 함께 확인하세요.",
             },
             "evidence": evidence,
