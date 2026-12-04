@@ -1102,8 +1102,15 @@ a {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.figures .is-key dd {
-  color: var(--seal);
+/* 비율 숫자 색은 전체 등급이 아니라 그 항목의 구간(안전·주의·위험)으로 칠한다 */
+.figures dd.is-safe {
+  color: var(--gauge-safe-text);
+}
+.figures dd.is-caution {
+  color: var(--gauge-caution-text);
+}
+.figures dd.is-danger {
+  color: var(--gauge-danger-text);
 }
 /* 비율 아래 판정 기준·참고 출처: 값 줄 아래에 한 줄씩 */
 .figures div:has(.figures__basis) {
