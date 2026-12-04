@@ -26,6 +26,7 @@ export interface PropertyInfo {
   address_display: string | null
   housing_type: HousingType | null
   exclusive_area_m2: number | null
+  registry_exclusive_area_m2?: number | null
   build_year: number | null
 }
 
