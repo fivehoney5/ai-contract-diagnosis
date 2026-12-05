@@ -154,3 +154,9 @@ python -m app.collectors.qna      # backend 폴더에서
 ```bash
 python -m app.collectors.precedents
 ```
+
+## HUG 사례와 법무부 표준계약서
+
+- [HUG 사례](incidents/public.jsonl)는 [안심전세포털의 계약 단계별 사례](https://m.khug.or.kr/jeonse/web/s02/s020101.jsp)를 원문 링크와 함께 요약합니다. 사례를 개별 계약의 사실이나 권리 순위로 판단하는 데 쓰지 않습니다.
+- [법무부 표준계약서](templates/public.jsonl)는 [2023년 10월 6일 개정본](https://www.immigration.go.kr/bbs/moj/118/575868/artclView.do) 2쪽의 기본특약 ①~⑥과 제9조를 요약합니다. 기존 ①의 ID를 유지합니다. 제9조는 반환 지연 검토에, 기본특약 ①은 담보권 제한 검토에 연결합니다.
+- 추가 예방 자료는 [국토교통부 종합안내서·안심 전세계약 체크리스트](https://www.molit.go.kr/USR/NEWS/dtl.jsp?id=95091157), [서울시 전세사기 예방 AtoZ](https://housing.seoul.go.kr/site/main/content/sh05_070200)에서 확인할 수 있습니다.

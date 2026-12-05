@@ -29,7 +29,12 @@ TOPICS = {
         "incident:hug:senior-claims": None,
     }),),
     "other_tenants": (("law", "확정일자 부여현황 다른 세대 보증금 임대차 정보제공", OTHER_TENANT_EVIDENCE),),
-    "return_delay": (("qna", "새로운 세입자가 들어오면 보증금을 돌려준다고 합니다 보증금 반환", DEPOSIT_RETURN_EVIDENCE),),
+    "return_delay": (
+        ("qna", "새로운 세입자가 들어오면 보증금을 돌려준다고 합니다 보증금 반환", DEPOSIT_RETURN_EVIDENCE),
+        ("template", "표준계약서 제9조 계약 종료 동시 보증금 반환", {
+            "template:moj:lease-2023-article-9": None,
+        }),
+    ),
     "trust": (("incident", "신탁회사 동의 없는 계약 임대 권한", {
         "incident:hug:trust-consent": None,
         "incident:hug:unfulfilled-release": None,

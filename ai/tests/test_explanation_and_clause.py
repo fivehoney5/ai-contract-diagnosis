@@ -47,7 +47,7 @@ class DemoClauseTests(unittest.TestCase):
         self.assertIn("약정일의 다음 날", result["suggestion"]["text"])
         self.assertIn("법률 자문", result["suggestion"]["notice"])
         self.assertIn("기본특약 ①", result["evidence"][0]["summary"])
-        self.assertTrue(result["evidence"][0]["url"].endswith("/452786/download.do#page=2"))
+        self.assertTrue(result["evidence"][0]["url"].endswith("/459550/download.do#page=2"))
 
     def test_unreadable_and_covered_do_not_offer_rewrite(self):
         for scenario in ("unreadable", "covered"):
