@@ -58,6 +58,20 @@ class CorpusSearchTests(unittest.TestCase):
                 hits = search_public_corpus(query, source_type=kind, limit=3)
                 self.assertIn(expected, [item.id for item in hits])
 
+    def test_last_hug_incidents_are_searchable(self):
+        cases = (
+            ("중개사 월세 매물을 전세로 계약", "broker-rent-as-jeonse"),
+            ("기존 세입자 퇴거 이중계약", "overlapping-leases"),
+            ("계약 종료 보증금 미반환 내용증명 지급명령", "deposit-not-returned"),
+            ("브로커 명의 대여 전세금안심대출보증", "broker-guarantee-fraud"),
+        )
+        for query, expected in cases:
+            with self.subTest(query=query):
+                hits = search_public_corpus(query, source_type="incident", limit=3)
+                self.assertIn(f"incident:hug:{expected}", [hit.id for hit in hits])
+        records = _read_records(KNOWLEDGE_BASE, "incident")
+        self.assertGreaterEqual(sum(record.id.startswith("incident:hug:") for record in records), 13)
+
     def test_invalid_collection(self):
         with self.assertRaises(ValueError):
             search_public_corpus("보증금", source_type="unknown")
