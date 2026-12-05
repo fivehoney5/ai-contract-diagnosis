@@ -24,7 +24,26 @@ python -m ai.evaluate_retrieval --limit 3 --rerank > bge-development.json
 python -m ai.evaluate_retrieval --cases ai/eval/retrieval_probe_cases.json --limit 3 --rerank > bge-probe.json
 ```
 
-별도 표현 6문항의 BM25 기준값은 Hit@3 3/6, MRR@3 0.417입니다. BGE 모델을 실제로 실행한 뒤 비교 결과와 실행 커밋을 기록합니다.
+## 별도 표현 6문항 실측
+
+Windows에서 위의 별도 표현 평가 명령을 실행한 결과입니다. BGE-M3와 BGE Reranker v2 M3를 사용했으며, 실행 당시 커밋 해시는 출력에 없어 확인되지 않았습니다.
+
+| 방식 | Hit@3 | MRR@3 | 평균 Recall@3 |
+| --- | ---: | ---: | ---: |
+| BM25 | 3/6 (50.0%) | 0.417 | 0.500 |
+| BGE 하이브리드 | 3/6 (50.0%) | 0.500 | 0.500 |
+| BGE 하이브리드 + 리랭킹 | 2/6 (33.3%) | 0.250 | 0.333 |
+
+| 문항 | BM25 | 하이브리드 | 리랭킹 |
+| --- | ---: | ---: | ---: |
+| `probe-other-deposits-a` | — | — | — |
+| `probe-other-deposits-b` | — | — | — |
+| `probe-move-before-refund-a` | — | — | — |
+| `probe-move-before-refund-b` | 1 | 1 | 2 |
+| `probe-new-tenant-a` | 1 | 1 | 1 |
+| `probe-new-tenant-b` | 2 | 1 | — |
+
+숫자는 첫 기대 출처의 순위이고, —는 상위 3개 안에 기대 출처가 없다는 뜻입니다. 하이브리드는 기존 적중 3건을 모두 1위에 올렸습니다. 리랭킹에서는 한 건이 상위 3개 밖으로 밀렸습니다. 이 표는 별도 표현 6문항의 검색 성능입니다. BGE를 적용한 개발용 10문항 결과는 아직 기록되지 않았습니다.
 
 - [BGE-M3 모델](https://huggingface.co/BAAI/bge-m3)
 - [BGE Reranker v2 M3 모델](https://huggingface.co/BAAI/bge-reranker-v2-m3)
