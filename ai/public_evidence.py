@@ -18,7 +18,7 @@ DEPOSIT_RETURN_EVIDENCE = {
 @lru_cache(maxsize=1)
 def _load_records():
     records = {}
-    for folder in ("laws", "qna"):
+    for folder in ("laws", "qna", "templates"):
         for path in sorted((KNOWLEDGE_BASE / folder).glob("*.jsonl")):
             try:
                 lines = path.read_text(encoding="utf-8").splitlines()
@@ -49,6 +49,8 @@ def resolve_evidence(summaries):
             title = f"{record['law_name']} {record['article']}"
         elif record.get("source_type") == "qna" and record.get("question"):
             title = record["question"]
+        elif record.get("source_type") == "template" and record.get("title"):
+            title = record["title"]
         else:
             continue
         if isinstance(url, str) and url.startswith("https://"):

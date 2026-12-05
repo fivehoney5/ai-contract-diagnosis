@@ -11,8 +11,9 @@ SHORT_CLAUSE = "임대인은 잔금 지급일까지 임차주택에 저당권 �
 COVERED_CLAUSE = "임대인은 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 이 주택에 저당권 등 담보권을 설정하지 않기로 한다."
 RELATED = re.compile(r"담보|저당권|근저당")
 TAX_DISCLOSURE_WAIVER = re.compile(
-    r"임대인은(?:국세및지방세|국세·지방세|국세|지방세)?(?:납세|완납)증명서(?:를|의제시를)"
-    r"(?:제시하지않는다|제출하지않는다|생략한다)"
+    r"(?:임대인은)?(?:국세및지방세|국세·지방세|국세|지방세)?(?:납세|완납)증명서"
+    r"(?:를(?:제시|제출)하지(?:않는다|아니한다|않기로한다|아니하기로한다)"
+    r"|(?:를|(?:의)?제시(?:를|는))생략(?:한다|하기로한다))"
 )
 DEPOSIT_RETURN = re.compile(r"보증금[^.!?]*(?:반환|돌려)")
 RETURN_DEFERRAL = re.compile(
@@ -114,6 +115,12 @@ def review_extracted_clause(special_terms, *, retrieve=None):
         })
         if not evidence:
             return _review_required(description)
+        evidence.extend(resolve_evidence({
+            "template:moj:lease-2023-3": (
+                "표준계약서는 미납·체납 국세나 지방세가 약정한 금액을 넘으면 "
+                "임대차 시작일까지 계약을 해제할 수 있도록 정하는 특약 예시를 보여 줘요."
+            ),
+        }))
         return {
             "status": "suggest_example",
             "description": description,
