@@ -1,4 +1,5 @@
 import unittest
+from unittest.mock import patch
 
 from ai.clause_review import COVERED_CLAUSE, SHORT_CLAUSE, review_extracted_clause
 from ai.report_cards import enrich_analysis_result
@@ -92,3 +93,61 @@ class ExtractedClauseTests(unittest.TestCase):
                 self.assertIn("찾지 못했어요", result["description"])
                 self.assertEqual(result["suggestion"]["text"], COVERED_CLAUSE)
                 self.assertTrue(result["evidence"])
+
+    def test_tax_certificate_waiver_shows_grounded_suggestion_in_report(self):
+        analysis = {
+            "analysis_id": "tax-demo",
+            "grade": "주의",
+            "flags": [],
+            "special_terms": terms("임대인은 국세·지방세 납세증명서를 제시하지 않는다."),
+        }
+        result = enrich_analysis_result(analysis)
+        self.assertEqual(result["grade"], "주의")
+        review = result["clause_review"]
+        self.assertEqual(review["status"], "suggest_example")
+        self.assertEqual(review["suggestion"]["label"], "납세증명서 확인 특약 수정 예시")
+        self.assertIn("미납국세와 체납액", review["suggestion"]["text"])
+        self.assertIn("law:001248:제3조의7", [source["id"] for source in review["evidence"]])
+
+    def test_tax_certificate_waiver_without_source_only_requests_review(self):
+        with patch("ai.clause_review.resolve_evidence", return_value=[]):
+            result = review_extracted_clause(terms("임대인은 지방세 납세증명서의 제시를 생략한다."))
+        self.assertEqual(result["status"], "review_required")
+        self.assertIn("납세증명서", result["description"])
+        self.assertIsNone(result["suggestion"])
+        self.assertEqual(result["evidence"], [])
+
+    def test_tax_certificate_disclosure_or_inspection_consent_is_not_flagged(self):
+        for text in (
+            "임대인은 국세·지방세 납세증명서를 제시한다.",
+            "임대인은 계약 전에 미납국세와 미납지방세 열람에 각각 동의한다.",
+            "납세증명서 제시를 생략하지 않는다.",
+            "납세증명서 제시를 생략할 수 없다.",
+        ):
+            with self.subTest(text=text):
+                result = review_extracted_clause(terms(COVERED_CLAUSE, text))
+                self.assertEqual(result["status"], "example_matched")
+                self.assertIsNone(result["suggestion"])
+
+    def test_reviewed_tax_certificate_waiver_variants(self):
+        for text in (
+            "납세증명서 제시를 생략한다.",
+            "임대인은 납세증명서를 제시하지 아니한다.",
+            "임대인은 납세증명서의 제시를 생략하기로 한다.",
+            "납세증명서 제시는 생략한다.",
+        ):
+            with self.subTest(text=text):
+                report = review_extracted_clause(terms(COVERED_CLAUSE, text))
+                self.assertEqual(report["suggestion"]["label"], "납세증명서 확인 특약 수정 예시")
+
+    def test_standard_tax_clause_is_optional_and_cannot_replace_the_law(self):
+        text = "납세증명서 제시를 생략한다."
+        law = {"id": "law:001248:제3조의7"}
+        template = {"id": "template:moj:lease-2023-3"}
+        for optional in ([], [template]):
+            with self.subTest(optional=optional), patch(
+                "ai.clause_review.resolve_evidence", side_effect=[[law], optional],
+            ):
+                report = review_extracted_clause(terms(text))
+                self.assertEqual(report["evidence"], [law, *optional])
+                self.assertEqual(report["status"], "suggest_example")
