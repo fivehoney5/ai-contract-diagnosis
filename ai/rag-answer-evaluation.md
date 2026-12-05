@@ -52,6 +52,24 @@ PR #74 리뷰에서 `dce025d`의 `new-tenant-condition` 한 문항을 `gemini-3.
 
 이 실행에서 RAG는 관련 출처 인용을 일관되게 제공했습니다. 등기 완료 조건이나 소액임차인 예외를 놓친 사례가 있어, 검색 적중률을 답변 정확도로 해석할 수는 없습니다. 해당 결과는 한 모델과 10문항에 한정됩니다.
 
+## 프롬프트 수정 후 확인할 항목
+
+위 실측 결과는 프롬프트 수정 전 기록입니다. 버전 2는 두 비교 방식에 같은 지시를 주고, 결과 JSON에 `prompt_version`을 기록합니다. 기존 모델과 BM25로 아래 문항을 먼저 재실행한 뒤, 답변에서 각 조건을 보존했는지 원문과 대조합니다.
+
+| 문항 ID | 확인 기준 |
+| --- | --- |
+| `move-before-refund` | 임차권등기명령 신청과 실제 임차권등기 완료를 구분 |
+| `new-tenant-condition` | 새 임차인 조건에 먼저 답하고, 이사 전 권리 유지에 등기 완료가 필요한 경우를 구분 |
+| `late-registration` | 일반 순위와 소액임차인 최우선변제의 적용 요건 및 일정액 범위를 구분 |
+
+```text
+python -m app.services.evaluate_rag_answers --case move-before-refund --out rag-eval-v2-move.json
+python -m app.services.evaluate_rag_answers --case new-tenant-condition --out rag-eval-v2-return.json
+python -m app.services.evaluate_rag_answers --case late-registration --out rag-eval-v2-priority.json
+```
+
+버전 2의 실제 Gemini 답변 품질은 재실행 결과로 확인합니다.
+
 ## 검색기 비교
 
 Gemini를 호출하지 않고 같은 문항의 상위 3개 출처를 비교할 수 있습니다.

@@ -12,6 +12,7 @@ from app.clients.gemini import API_ROOT, GeminiEvidenceSelector
 ROOT = Path(__file__).resolve().parents[3]
 CASES = ROOT / "ai" / "eval" / "retrieval_cases.json"
 DEFAULT_EVAL_TIMEOUT = 30.0
+PROMPT_VERSION = 2
 
 
 def _positive_timeout(value):
@@ -63,9 +64,12 @@ def make_generator(key, model, timeout, client):
     def generate(question, references):
         prompt = {
             "instruction": (
-                "공개 임대차 질문에 쉬운 한국어 1~2문장으로 답하세요. 확실하지 않으면 알려 주세요. "
-                "공개 자료가 있으면 그 자료에 근거한 내용과 해당 ID만 인용하고, 자료가 비어 있으면 "
-                "아는 범위에서 답하되 자체적으로 출처 ID를 지어내지 마세요."
+                "공개 임대차 질문의 핵심에 먼저 답하고 쉬운 한국어로 설명하세요. "
+                "결론을 바꾸는 조건이나 예외는 짧게 답하더라도 포함하세요. "
+                "신청과 절차 완료의 효력을 구분하고, 일반 순위와 예외적으로 먼저 지급받는 범위를 구분하세요. "
+                "질문에 없는 사실이나 조건의 충족 여부는 추정하지 마세요. "
+                "공개 자료가 있으면 자료에 근거한 내용과 해당 ID만 인용하고, 부족한 사실은 확인이 필요하다고 알려 주세요. "
+                "자료가 비어 있으면 아는 범위에서 답하되 출처 ID를 지어내지 마세요."
             ),
             "question": question, "public_evidence": references,
         }
@@ -161,7 +165,10 @@ def main():
             except ValueError as exc:
                 parser.error(str(exc))
             rows = compare_answers(cases, retrieve=retrieve, generate=generate)
-        result = {"model": model, "retrieval": args.retrieval, "timeout_seconds": args.timeout, "case_count": len(rows), "results": rows}
+        result = {
+            "model": model, "retrieval": args.retrieval, "timeout_seconds": args.timeout,
+            "prompt_version": PROMPT_VERSION, "case_count": len(rows), "results": rows,
+        }
         exit_status = int(any(row[name]["status"] != "ok" for row in rows for name in ("llm_only", "rag")))
     report = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.out is not None:
