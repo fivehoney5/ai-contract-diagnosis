@@ -6,7 +6,7 @@ import sys
 SOURCE = {
     "id": "guide:moj:standard-lease-security-interest",
     "title": "법무부 · 주택임대차 표준계약서 2쪽",
-    "url": "https://www.immigration.go.kr/bbs/moj/118/452786/download.do#page=2",
+    "url": "https://www.immigration.go.kr/bbs/moj/118/459550/download.do#page=2",
     "summary": "표준계약서 기본특약 ①에는 전입신고와 확정일자를 받기로 한 약정일의 다음 날까지 담보권 설정을 제한하는 예시가 있습니다.",
     "text_type": "paraphrase",
 }
