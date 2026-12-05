@@ -1,7 +1,8 @@
+import argparse
 import unittest
 from types import SimpleNamespace
 
-from app.services.evaluate_rag_answers import compare_answers
+from app.services.evaluate_rag_answers import DEFAULT_EVAL_TIMEOUT, _positive_timeout, compare_answers
 
 
 class AnswerEvaluationTests(unittest.TestCase):
@@ -31,3 +32,10 @@ class AnswerEvaluationTests(unittest.TestCase):
             generate=lambda _q, docs: {"answer": "답변", "citations": ["law:1"]} if docs else None,
         )
         self.assertEqual((row["llm_only"]["status"], row["rag"]["status"]), ("failed", "ok"))
+
+    def test_evaluation_timeout_default_and_override(self):
+        self.assertEqual(DEFAULT_EVAL_TIMEOUT, 30)
+        self.assertEqual(_positive_timeout("45"), 45)
+        for value in ("0", "-1", "inf", "nan"):
+            with self.subTest(value=value), self.assertRaises(argparse.ArgumentTypeError):
+                _positive_timeout(value)
