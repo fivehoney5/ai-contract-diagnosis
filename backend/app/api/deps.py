@@ -14,6 +14,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.services.analysis_store import AnalysisStore
 from app.services.auth_store import AuthStore, User
+from app.services.reminders import ReminderStore
 
 
 def get_law_client() -> LawApiClient:
@@ -64,3 +65,8 @@ def get_current_user(
     if user is None:
         raise HTTPException(401, "로그인이 필요해요. 다시 로그인해 주세요.", headers={"WWW-Authenticate": "Bearer"})
     return user
+
+
+@lru_cache
+def get_reminder_store() -> ReminderStore:
+    return ReminderStore(get_settings().database_path)

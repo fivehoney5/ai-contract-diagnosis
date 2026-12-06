@@ -1,4 +1,4 @@
-// 화면에서 서버를 부르는 입구. backend/app/api/routes/analyses.py, auth.py의 API만 쓴다.
+// 화면에서 서버를 부르는 입구. backend/app/api/routes/analyses.py, auth.py, reminders.py의 API를 쓴다.
 // 개발 중에는 vite.config.ts의 프록시가 /api를 FastAPI로 넘긴다.
 import type { AnalysisListItem, AnalysisRecord, AnalysisRequest } from '../types/analysis'
 import type { AuthResponse, User } from '../types/auth'
@@ -153,4 +153,25 @@ export function getMe(): Promise<User> {
 
 function jsonPost(body: unknown): RequestInit {
   return { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }
+}
+
+type RegistryReminders = {
+  enabled: boolean
+  pending: { due_at: string; kind: 'payment' | 'periodic' }[]
+}
+
+export function getRegistryReminders(id: string, signal?: AbortSignal) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, { signal })
+}
+
+export function scheduleRegistryReminders(id: string, paymentAt: string, monitorUntil?: string) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payment_at: paymentAt, monitor_until: monitorUntil }),
+  })
+}
+
+export function cancelRegistryReminders(id: string) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, { method: 'DELETE' })
 }
