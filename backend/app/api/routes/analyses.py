@@ -29,13 +29,13 @@ DOCUMENT_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
 def _read_upload(upload: UploadFile, label: str, allowed: set[str] = DOCUMENT_TYPES) -> bytes:
     if upload.content_type not in allowed:
         hint = " 아이폰 HEIC 사진은 JPG로 바꿔서 올려 주세요." if upload.content_type in {"image/heic", "image/heif"} else ""
-        raise HTTPException(415, f"{label}: 지원하지 않는 파일 형식입니다 ({upload.content_type}). PDF, JPG, PNG, WEBP만 받습니다.{hint}")
+        raise HTTPException(415, f"{label}: 받지 않는 파일 형식이에요 ({upload.content_type}). PDF, JPG, PNG, WEBP만 올려 주세요.{hint}")
     limit = get_settings().max_upload_mb * 1024 * 1024
     data = upload.file.read(limit + 1)
     if len(data) > limit:
-        raise HTTPException(413, f"{label}: 파일이 {get_settings().max_upload_mb}MB를 넘습니다")
+        raise HTTPException(413, f"{label}: 파일이 {get_settings().max_upload_mb}MB를 넘어요. 더 작은 파일로 올려 주세요.")
     if not data:
-        raise HTTPException(400, f"{label}: 빈 파일입니다")
+        raise HTTPException(400, f"{label}: 빈 파일이에요. 파일을 다시 골라 주세요.")
     return data
 
 
@@ -99,7 +99,7 @@ def recheck_registry(
     """
     original = store.get(analysis_id, user_id=user.user_id)
     if original is None:  # 다른 사람의 분석도 있는지 알 수 없게 404로 답합니다
-        raise HTTPException(404, "분석 결과가 없습니다")
+        raise HTTPException(404, "분석 결과가 없어요.")
     base = original["input"]
     data = AnalysisInput(
         address=base["address"],
@@ -156,5 +156,5 @@ def list_analyses(store: Store, user: CurrentUser, limit: int = Query(20, ge=1, 
 def get_analysis(analysis_id: str, store: Store, user: CurrentUser) -> dict[str, Any]:
     found = store.get(analysis_id, user_id=user.user_id)
     if found is None:
-        raise HTTPException(404, "분석 결과가 없습니다")
+        raise HTTPException(404, "분석 결과가 없어요.")
     return found
