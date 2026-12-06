@@ -1,4 +1,8 @@
-"""Generate synthetic lease documents and evaluate them with the real document readers."""
+"""Generate synthetic lease documents and evaluate them with the real document readers.
+
+The synthetic PDF generator is shared with the registry tests
+(document.registry.tests.fake_registry). Run this tool from a checkout that includes that fixture.
+"""
 import argparse
 from datetime import date
 import io
@@ -124,7 +128,7 @@ def evaluate_documents(cases, output_dir, *, scan=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out-dir", type=Path, required=True)
     parser.add_argument("--scan", action="store_true", help="Render synthetic documents to PNG and run local OCR")
     args = parser.parse_args()

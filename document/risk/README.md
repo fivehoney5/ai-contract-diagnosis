@@ -31,7 +31,7 @@ python -m document.risk.evaluate_cases
 
 ## 가상 계약서·등기부 파일 검증
 
-저장소 루트에서 실행합니다. 한글 TTF는 기존 테스트와 같이 자동 탐색하며, 필요하면 `KOREAN_TTF`를 지정합니다.
+저장소 루트에서 실행합니다. 한글 TTF는 기존 테스트와 같이 자동 탐색하며, 필요하면 `KOREAN_TTF`를 지정합니다. 가상 PDF 생성에는 [등기부 테스트의 문서 생성기](../registry/tests/fake_registry.py)를 사용하므로, 이 파일이 포함된 저장소에서 실행해야 합니다. 문서 생성기를 수정하면 아래 두 검증 명령을 다시 실행합니다.
 
 ```text
 python -m pip install -r document/registry/requirements.txt

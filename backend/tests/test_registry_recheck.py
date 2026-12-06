@@ -4,12 +4,12 @@ import sqlite3
 from dataclasses import replace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.api.deps import get_analysis_engine, get_analysis_store
 from app.main import app
 from app.services.analysis_store import AnalysisStore
 from app.services.recheck_compare import compare_results
+from tests.conftest import logged_in_client
 from tests.test_analyses import Calls, fake_engine
 
 
@@ -161,7 +161,7 @@ def client():
     engine = replace(fake_engine(calls), analyze_registry=lambda src, **kw: registries[src], build_analysis_result=build)
     app.dependency_overrides[get_analysis_engine] = lambda: engine
     app.dependency_overrides[get_analysis_store] = lambda: store
-    yield TestClient(app), calls
+    yield logged_in_client(), calls
     app.dependency_overrides.clear()
 
 
