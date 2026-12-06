@@ -52,7 +52,28 @@ Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅�
 
 `gemini-3.5-flash-lite`는 확인할 첫 후보입니다. 시연 프로젝트에서 `passed=true`로 확인한 ID를 `GEMINI_MODEL`에 설정합니다. 호출에 실패하면 HTTP 상태와 종료 이유로 권한·한도·모델 설정을 확인합니다. 출력에 키나 API 응답 원문은 포함되지 않습니다.
 
+## 로그인
+
+아이디·비밀번호로 가입하고, 로그인하면 받는 토큰을 모든 분석 API에 `Authorization: Bearer <토큰>` 헤더로 보냅니다. 분석 이력과 재확인은 본인 분석만 볼 수 있습니다.
+
+| API | 하는 일 |
+| --- | --- |
+| `POST /api/auth/signup` | 가입 후 바로 로그인. JSON `{username, password}` → 201 `{user, token}` |
+| `POST /api/auth/login` | 로그인. JSON `{username, password}` → `{user, token}` |
+| `POST /api/auth/logout` | 지금 토큰만 끝냄 → 204 |
+| `GET /api/auth/me` | 토큰의 사용자 `{user_id, username, created_at}` |
+
+- 아이디는 영문·숫자·밑줄 3~20자, 비밀번호는 8~64자입니다. 어기면 422, 이미 있는 아이디면 409입니다.
+- 로그인 실패는 아이디가 없을 때와 비밀번호가 틀릴 때 모두 401 "아이디 또는 비밀번호가 맞지 않아요."로 같게 답합니다.
+- 토큰이 없거나 만료·로그아웃됐으면 분석 API를 포함해 401입니다. 화면은 401을 받으면 로그인 화면으로 보내면 됩니다.
+- 남의 분석 id로 조회·재확인하면 403이 아니라 404입니다. 그런 분석이 있는지도 알 수 없게 하려는 것입니다.
+- 저장: 분석과 같은 SQLite 파일에 `users`, `sessions` 표를 둡니다. 비밀번호는 표준 라이브러리 scrypt 해시만, 토큰은 SHA-256 해시만 저장합니다. 토큰 유지 기간은 `.env`의 `SESSION_DAYS`(기본 7일)입니다.
+- 로그인 기능 전에 저장된 분석은 사용자가 없어 누구의 이력에도 나오지 않습니다.
+- 비밀번호 찾기, 이메일 인증, 로그인 시도 횟수 제한은 없습니다.
+
 ## 분석 요청 API
+
+모든 분석 API는 로그인이 필요합니다(위 [로그인](#로그인)).
 
 업로드한 등기부·계약서와 입력값으로 `document/` 모듈을 순서대로 돌려 [분석 결과 형식](../docs/analysis-result.md) 하나를 만들고 저장합니다.
 
@@ -60,8 +81,8 @@ Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅�
 | --- | --- |
 | `POST /api/analyses` | 분석 실행 후 결과 저장 (multipart/form-data) |
 | `POST /api/analyses/{analysis_id}/recheck` | 새로 뗀 등기부로 다시 분석하고 처음 결과와 비교 (아래 [등기부 재확인](#등기부-재확인)) |
-| `GET /api/analyses/{analysis_id}` | 저장된 결과 조회. 재확인 결과면 `recheck_of`, `comparison`도 있음 |
-| `GET /api/analyses` | 최근 분석 목록 (id, 시각, 등급, 주소, `recheck_of`) |
+| `GET /api/analyses/{analysis_id}` | 내 분석 결과 조회. 재확인 결과면 `recheck_of`, `comparison`도 있음 |
+| `GET /api/analyses` | 내 최근 분석 목록 (id, 시각, 등급, 주소, `recheck_of`) |
 
 `POST /api/analyses` 입력:
 
@@ -85,7 +106,7 @@ Gemini에는 신탁등기 카드의 공개 근거 ID·제목·요약만 보냅�
 - `report_cards`: 위험 신호마다 설명·할 일·공개 근거 ([ai/report_cards.py](../ai/README.md)). 저장 전에 붙여서 조회해도 같습니다.
 - `clause_review`: 계약서 특약의 담보권 제한 문구 검토 ([ai/clause_review.py](../ai/README.md)). 계약서를 올렸을 때만 있습니다. 등급에는 반영하지 않습니다.
 
-- 원본 파일은 저장하지 않고, 입력 요약과 결과만 `backend/var/analyses.db`(SQLite)에 저장합니다. 재확인 분석은 같은 표에 처음 분석 id(`recheck_of`)와 비교 결과를 함께 저장합니다. DB가 정해지면 `analysis_store.py`만 바꿉니다.
+- 원본 파일은 저장하지 않고, 입력 요약과 결과만 `backend/var/analyses.db`(SQLite)에 저장합니다. 재확인 분석은 같은 표에 처음 분석 id(`recheck_of`)와 비교 결과를 함께 저장합니다. 분석마다 요청한 사용자(`user_id`)도 저장합니다. DB가 정해지면 `analysis_store.py`만 바꿉니다.
 - 주소는 `JUSO_API_KEY`, 시세는 국토교통부 실거래가·건축물대장 API를 활용신청한 `PUBLIC_DATA_API_KEY`가 있어야 합니다. 없으면 해당 부분이 `API_UNAVAILABLE`로 실패하고 등급은 `판단보류`가 됩니다.
 - 실거래가·건축물대장 응답은 `document/api_cache`가 SQLite에 저장해 두고 다시 씁니다. API가 실패하면 만료된 저장본을 쓰고 결과의 `data_source`·`data_saved_at`에 표시합니다. `.env`의 `PUBLIC_API_CACHE=off`로 끄고, `PUBLIC_API_CACHE_PATH`로 위치를 바꿉니다(기본 `data/local/public_api_cache.sqlite`). 자세한 내용은 [document/api_cache](../document/api_cache/README.md)를 참고하세요.
 

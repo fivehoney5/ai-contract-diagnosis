@@ -2,6 +2,8 @@
 
 업로드한 원본 파일(계약서, 등기부)은 저장하지 않고, 입력 요약과 결과만 저장합니다.
 등기부 재확인 분석은 일반 분석과 같은 표에 저장하고, 처음 분석 id(recheck_of)와 비교 결과(comparison_json)를 함께 남깁니다.
+분석마다 요청한 사용자(user_id)를 남기고, 조회·목록은 그 사용자 것만 돌려줍니다.
+로그인 기능 전에 저장된 분석은 user_id가 없어 누구에게도 보이지 않습니다.
 """
 
 import json
@@ -28,11 +30,12 @@ class AnalysisStore:
                     notes_json TEXT NOT NULL
                 )"""
             )
-            # 재확인 칸이 없던 예전 DB에 칸을 더합니다
+            # 재확인·사용자 칸이 없던 예전 DB에 칸을 더합니다
             have = {r[1] for r in conn.execute("PRAGMA table_info(analyses)")}
-            for column in ("recheck_of", "comparison_json"):
+            for column, kind in (("recheck_of", "TEXT"), ("comparison_json", "TEXT"), ("user_id", "INTEGER")):
                 if column not in have:
-                    conn.execute(f"ALTER TABLE analyses ADD COLUMN {column} TEXT")
+                    conn.execute(f"ALTER TABLE analyses ADD COLUMN {column} {kind}")
+            conn.execute("CREATE INDEX IF NOT EXISTS analyses_user ON analyses (user_id, created_at)")
             conn.commit()
 
     def _connect(self) -> sqlite3.Connection:
@@ -51,12 +54,13 @@ class AnalysisStore:
         *,
         recheck_of: str | None = None,
         comparison: dict | None = None,
+        user_id: int | None = None,
     ) -> None:
         with self._conn() as conn:
             conn.execute(
                 """INSERT INTO analyses (analysis_id, created_at, grade, input_json, result_json, notes_json,
-                                         recheck_of, comparison_json)
-                   VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+                                         recheck_of, comparison_json, user_id)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 (
                     analysis_id,
                     created_at,
@@ -66,17 +70,21 @@ class AnalysisStore:
                     json.dumps(notes, ensure_ascii=False),
                     recheck_of,
                     None if comparison is None else json.dumps(comparison, ensure_ascii=False),
+                    user_id,
                 ),
             )
             conn.commit()
 
-    def get(self, analysis_id: str) -> dict[str, Any] | None:
+    def get(self, analysis_id: str, *, user_id: int | None = None) -> dict[str, Any] | None:
+        """user_id를 주면 그 사용자의 분석일 때만 돌려줍니다. API는 항상 user_id를 넘깁니다."""
+        sql = """SELECT analysis_id, created_at, input_json, result_json, notes_json, recheck_of, comparison_json
+                 FROM analyses WHERE analysis_id = ?"""
+        params: tuple = (analysis_id,)
+        if user_id is not None:
+            sql += " AND user_id = ?"
+            params += (user_id,)
         with self._conn() as conn:
-            row = conn.execute(
-                """SELECT analysis_id, created_at, input_json, result_json, notes_json, recheck_of, comparison_json
-                   FROM analyses WHERE analysis_id = ?""",
-                (analysis_id,),
-            ).fetchone()
+            row = conn.execute(sql, params).fetchone()
         if row is None:
             return None
         found = {
@@ -91,12 +99,14 @@ class AnalysisStore:
             found["comparison"] = json.loads(row[6]) if row[6] else None
         return found
 
-    def list_recent(self, limit: int = 20) -> list[dict[str, Any]]:
+    def list_recent(self, limit: int = 20, *, user_id: int | None = None) -> list[dict[str, Any]]:
+        """user_id를 주면 그 사용자의 분석만 돌려줍니다. API는 항상 user_id를 넘깁니다."""
+        where, params = ("WHERE user_id = ?", (user_id, limit)) if user_id is not None else ("", (limit,))
         with self._conn() as conn:
             rows = conn.execute(
-                """SELECT analysis_id, created_at, grade, input_json, recheck_of FROM analyses
-                   ORDER BY created_at DESC, rowid DESC LIMIT ?""",
-                (limit,),
+                f"""SELECT analysis_id, created_at, grade, input_json, recheck_of FROM analyses {where}
+                    ORDER BY created_at DESC, rowid DESC LIMIT ?""",
+                params,
             ).fetchall()
         return [
             {"analysis_id": r[0], "created_at": r[1], "grade": r[2], "address": json.loads(r[3]).get("address"),
