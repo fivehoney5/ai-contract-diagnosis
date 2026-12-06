@@ -29,6 +29,18 @@ python -m document.risk.evaluate_cases
 
 주의·위험 신호의 코드별 정밀도와 재현율을 전체 문항에서 합산합니다. 판단보류와 같은 전체 등급은 따로 비교합니다. 초기 실행 결과는 등급 일치 30/30, 정탐 22건, 오탐 0건, 누락 0건입니다. 규칙표로 작성한 가상 입력 기준이며, 제안서 목표에 대한 실문서 성능은 별도입니다. 정답 라벨은 팀 교차 검토 전입니다.
 
+## 가상 계약서·등기부 파일 검증
+
+저장소 루트에서 실행합니다. 한글 TTF는 기존 테스트와 같이 자동 탐색하며, 필요하면 `KOREAN_TTF`를 지정합니다. 가상 PDF 생성에는 [등기부 테스트의 문서 생성기](../registry/tests/fake_registry.py)를 사용하므로, 이 파일이 포함된 저장소에서 실행해야 합니다. 문서 생성기를 수정하면 아래 두 검증 명령을 다시 실행합니다.
+
+```text
+python -m pip install -r document/registry/requirements.txt
+python -m document.risk.evaluate_documents --out-dir var/document-check-pdf
+python -m document.risk.evaluate_documents --out-dir var/document-check-ocr --scan
+```
+
+30개 시나리오의 가상 계약서와 등기부를 생성해 실제 문서 분석기로 읽습니다. 등기부 미제출을 확인하는 한 건은 계약서만 생성합니다. 기본 실행은 텍스트 PDF, `--scan`은 문서를 렌더링한 PNG를 실제 OCR에 넣습니다. 생성 문서와 사례별 등급·신호·특약 검증 결과가 출력 폴더에 저장됩니다. 시세만 가상값으로 고정하며, 법적 효력이나 실제 문서의 OCR 성능을 추정하는 데 이 결과를 사용하지 않습니다.
+
 ## 코드에서 쓰는 법
 
 각 모듈 결과 dict를 그대로 넘깁니다. 없는 부분은 넘기지 않으면 `not_provided`가 됩니다.

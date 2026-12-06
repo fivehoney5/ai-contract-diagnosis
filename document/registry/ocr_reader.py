@@ -31,6 +31,7 @@ from .pdf_reader import (
 )
 
 PDF_RENDER_DPI = 216  # 스캔 PDF를 그림으로 바꿀 때 해상도 (계약서 모듈과 같음)
+EMPTY_EUL_MIN_SCORE = 0.90  # 명시적인 빈 을구 표기만 인정
 AMOUNT_MIN_SCORE = 0.90  # 금액 상자 OCR 점수가 이보다 낮으면 금액을 믿지 않는다
 STRIKE_MIN_COVER = 0.70  # 가로선이 상자 폭의 이 비율 이상을 지나면 취소선
 STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으로 본다 (노이즈). 크게 하면 글자 사이가 이어져 오판한다
@@ -244,6 +245,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
     cols: list[tuple[float, str]] | None = None  # (칸 시작 x, 키)
     stopped = False
     titles_seen: set[str] = set()  # 제목을 읽은 구
+    empty_eul = False
     dropped = 0  # 머리글·구 제목을 못 읽어 표 행으로 넣지 못한 표 행 같은 줄 수
     unread_pages: list[int] = []  # 등기부 표를 하나도 읽지 못한 쪽 번호
     for pno, image in enumerate(images, start=1):
@@ -288,6 +290,10 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
                 if sub:
                     subsection, cols = sub, None
                 continue
+            if section == "eul" and n.strip("()[]") == "기록사항없음":
+                if all(b.score >= EMPTY_EUL_MIN_SCORE for b in line):
+                    empty_eul = page_read = True
+                continue
             hm = _header_map([b.text for b in line])
             if hm and section is None:
                 # 구 제목을 못 읽은 채 표가 나오면 그 표의 권리를 통째로 놓친다 (어느 구인지 모름)
@@ -313,7 +319,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         if not page_read:
             unread_pages.append(pno)
 
-    _check_complete(rows, titles_seen, dropped, unread_pages, len(images))
+    _check_complete(rows, titles_seen, dropped, unread_pages, len(images), empty_eul=empty_eul)
 
     # 같은 구에 같은 순위번호가 두 번 나오면 구 제목(갑구·을구)을 놓친 것이다. 권리가 섞이면 위험하므로 읽지 않는다
     seen = set()
@@ -335,7 +341,8 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
     return RegistryDocument(rows, header_text, issued_text, len(images)), score
 
 
-def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread_pages: list[int], n_pages: int) -> None:
+def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread_pages: list[int], n_pages: int,
+                    *, empty_eul: bool = False) -> None:
     """일부만 읽은 등기부를 다 읽은 것처럼 넘기지 않는다. 놓친 권리가 있으면 선순위가 0원, 가압류 없음처럼
     실제보다 안전하게 나오므로 판단보류(RegistryReadError)로 돌린다. 틀린 판정보다 판단보류가 낫다."""
     if unread_pages and n_pages > 1:
@@ -347,7 +354,8 @@ def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread
                                 "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
     for sec, name in (("gap", "갑구"), ("eul", "을구")):
         sec_rows = [r for r in rows if r.section == sec]
-        if sec in titles_seen and not sec_rows:
+        explicitly_empty = sec == "eul" and empty_eul
+        if sec in titles_seen and not sec_rows and not explicitly_empty:
             raise RegistryReadError(f"사진에서 {name} 제목은 읽었지만 내용을 읽지 못했어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
         # 구의 첫 행에 순위번호가 없으면 앞 행을 놓친 것이다 (순위번호를 못 읽은 행들이 한 행으로 뭉침)

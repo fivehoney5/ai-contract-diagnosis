@@ -1,0 +1,40 @@
+name: Synthetic document verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/synthetic-documents.yml'
+      - 'document/risk/**'
+      - 'document/registry/**'
+      - 'document/contract/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install PDF and OCR dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y fonts-nanum libgl1 libgomp1
+          python -m pip install -r document/registry/requirements.txt
+      - name: Verify synthetic text PDFs
+        run: python -m document.risk.evaluate_documents --out-dir var/document-check-pdf
+      - name: Verify rendered registry and contract images with OCR
+        if: ${{ !cancelled() }}
+        run: python -m document.risk.evaluate_documents --out-dir var/document-check-ocr --scan
+      - name: Save verification outputs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-document-checks
+          path: |
+            var/document-check-pdf/
+            var/document-check-ocr/
