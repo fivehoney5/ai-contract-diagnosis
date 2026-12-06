@@ -35,6 +35,10 @@ def analyze_case(case):
         with patch("document.registry.analysis_result._read", return_value=(doc, None)):
             registry = analyze_registry(b"", today=TODAY)
 
+    return build_case_result(case, registry)
+
+
+def build_case_result(case, registry, special_terms=None):
     price = None
     if not case.get("price_missing"):
         price = {
@@ -45,19 +49,20 @@ def analyze_case(case):
             },
         }
     return build_analysis_result(
-        price=price, registry=registry, analysis_id=case["id"], analyzed_at=f"{TODAY}T12:00:00+09:00",
+        price=price, registry=registry, special_terms=special_terms,
+        analysis_id=case["id"], analyzed_at=f"{TODAY}T12:00:00+09:00",
         other_tenant_deposits=case.get("other_tenant_deposits"),
     )
 
 
-def evaluate(cases):
+def evaluate(cases, *, analyzer=analyze_case):
     """Micro-average expected caution/danger flags; track overall grades separately."""
     if not cases or len({case["id"] for case in cases}) != len(cases):
         raise ValueError("Expected nonempty cases with unique IDs")
     counts = Counter()
     rows = []
     for case in cases:
-        result = analyze_case(case)
+        result = analyzer(case)
         expected = set(case["expected"]["flags"])
         predicted = {flag["code"] for flag in result["flags"] if flag["level"] in {"주의", "위험"}}
         grade_ok = result["grade"] == case["expected"]["grade"]
