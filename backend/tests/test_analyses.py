@@ -1,12 +1,12 @@
 from dataclasses import replace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.api.deps import get_analysis_engine, get_analysis_store
 from app.main import app
 from app.services.analysis_engine import AnalysisEngine, AnalysisInput
 from app.services.analysis_store import AnalysisStore
+from tests.conftest import logged_in_client
 
 ADDRESS_OK = {"status": "ok", "reason_code": None, "reason": None, "address": {"address_key": "1168010100-0123-0000"}}
 REGISTRY_OK = {
@@ -159,7 +159,7 @@ def client():
     store = AnalysisStore(":memory:")
     app.dependency_overrides[get_analysis_engine] = lambda: fake_engine(calls)
     app.dependency_overrides[get_analysis_store] = lambda: store
-    yield TestClient(app), calls
+    yield logged_in_client(), calls
     app.dependency_overrides.clear()
 
 
