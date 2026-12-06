@@ -1,0 +1,37 @@
+name: Registry reminder verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/registry-reminders.yml'
+      - 'backend/app/**'
+      - 'backend/tests/test_reminder*.py'
+      - 'frontend/src/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run reminder scheduling and API tests
+        working-directory: backend
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -q tests/test_reminders.py tests/test_reminder_api.py
+      - uses: actions/setup-node@v4
+        if: ${{ !cancelled() }}
+        with:
+          node-version: '22'
+      - name: Build reminder UI
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
