@@ -68,9 +68,9 @@ python -m app.services.evaluate_rag_answers --case new-tenant-condition --out ra
 python -m app.services.evaluate_rag_answers --case late-registration --out rag-eval-v2-priority.json
 ```
 
-### 버전 2 재실행 결과
+### 버전 2 단일 재실행 결과
 
-`d501bdd`에서 `gemini-3.5-flash-lite`, BM25 상위 3개, 30초 설정으로 재실행했습니다. 단독과 RAG 합계 6/6회 성공했습니다. RAG는 3/3문항의 기대 출처를 인용했고 후보 밖 인용은 0건이었습니다. 세 문항의 검색 후보는 이전 실행과 동일했습니다.
+`d501bdd`에서 `gemini-3.5-flash-lite`, BM25 상위 3개, 30초 설정으로 각 문항을 방식별 1회 실행했습니다. 단독과 RAG 합계 6/6회 성공했습니다. RAG는 3/3문항의 기대 출처를 인용했고 후보 밖 인용은 0건이었습니다. 세 문항의 검색 후보는 이전 실행과 동일했습니다.
 
 | 문항 | RAG 재실행 판정 | Gemini 단독 재실행 |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ python -m app.services.evaluate_rag_answers --case late-registration --out rag-e
 | `new-tenant-condition` | 등기 완료 조건을 추가했지만, 새 임차인 조건에 대한 직접적인 답과 주택 인도와 반환의 관계가 빠졌습니다. | 계약 종료 시 반환 의무를 언급했고, 주택 인도와 반환의 관계는 빠졌습니다. |
 | `late-registration` | 일반 순위와 소액임차인의 최우선변제 요건 및 일정액 범위를 구분해 핵심 오류를 바로잡았습니다. | 소액임차인 예외를 설명하지 않았습니다. |
 
-위 판정은 재실행한 세 문항에서 관찰한 결과입니다. 질문과 직접 관련이 없는 일반 순위 설명을 덧붙인 답변도 있었습니다. 전체 10문항의 버전 2 품질은 이 결과만으로 판단할 수 없습니다.
+표는 세 문항을 방식별 1회 실행한 결과이며, run2·run3은 이 판정에 포함되지 않았습니다. 같은 조건에서 생성 문장에 차이가 있었으므로 개선의 반복 재현성은 별도 대조가 필요합니다. 질문과 직접 관련이 없는 일반 순위 설명을 덧붙인 답변도 있었습니다. 전체 10문항의 버전 2 품질은 이 결과만으로 판단할 수 없습니다.
 
 ## 검색기 비교
 
