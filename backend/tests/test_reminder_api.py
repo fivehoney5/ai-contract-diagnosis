@@ -10,7 +10,7 @@ from app.main import app
 from app.services.analysis_store import AnalysisStore
 from app.services.auth_store import AuthStore
 from app.services.reminders import ReminderStore
-from conftest import logged_in_client
+from tests.conftest import logged_in_client
 
 PATH = "/api/analyses/demo/reminders"
 
