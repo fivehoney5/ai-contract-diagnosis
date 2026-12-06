@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { recheckAnalysis } from '../api'
+import { cancelRegistryReminders, getRegistryReminders, recheckAnalysis, scheduleRegistryReminders } from '../api'
 import { checkFiles } from '../utils/files'
 import type { RecheckComparison } from '../types/analysis'
 import { DropZone } from './DropZone'
@@ -13,10 +13,46 @@ const STEPS = [
   '처음 분석과 비교하고 있어요',
 ]
 
-function RecheckReminder() {
+function RecheckReminder({ baseId }: { baseId: string }) {
   const [paymentTime, setPaymentTime] = useState('')
   const [error, setError] = useState('')
   const [downloaded, setDownloaded] = useState(false)
+
+  const [monitorUntil, setMonitorUntil] = useState('')
+  const [email, setEmail] = useState<Awaited<ReturnType<typeof getRegistryReminders>> | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+    getRegistryReminders(baseId, controller.signal)
+      .then(setEmail)
+      .catch(() => {})
+    return () => controller.abort()
+  }, [baseId])
+
+  async function updateEmail(cancel: boolean) {
+    setError('')
+    setStatus('')
+    if (!cancel && !(new Date(`${paymentTime}:00+09:00`).getTime() > Date.now() + 30 * 60_000)) {
+      setError('현재보다 30분 넘게 남은 잔금 일시를 입력해 주세요.')
+      return
+    }
+    setSaving(true)
+    try {
+      const result = cancel
+        ? await cancelRegistryReminders(baseId)
+        : await scheduleRegistryReminders(
+          baseId, `${paymentTime}:00+09:00`, monitorUntil ? `${monitorUntil}T23:59:59+09:00` : undefined,
+        )
+      setEmail(result)
+      setStatus(cancel ? '대기 중인 이메일 일정을 취소했어요.' : '서버 이메일 알림을 예약했어요.')
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '이메일 알림 설정을 바꾸지 못했어요.')
+    } finally {
+      setSaving(false)
+    }
+  }
 
   function downloadReminder(event: FormEvent) {
     event.preventDefault()
@@ -75,6 +111,30 @@ function RecheckReminder() {
       </label>
       <p>파일을 캘린더에 가져오면 잔금 30분 전 알림을 받을 수 있어요. 가져온 뒤 알림 설정을 확인하세요.</p>
       <div><button type="submit" className="btn btn--quiet">캘린더 파일 받기</button></div>
+      {email?.enabled && (
+        <>
+          <p>서버에 지정된 시연용 수신함으로 잔금 30분 전 이메일을 보내요.</p>
+          <label>
+            정기 확인 종료일 (선택)
+            <input type="date" value={monitorUntil} onChange={(event) => setMonitorUntil(event.target.value)} />
+          </label>
+          <p>종료일을 넣으면 잔금일 이후 30일마다 등기부 재확인 이메일을 보내요.</p>
+          <div>
+            <button type="button" className="btn btn--quiet" disabled={saving} onClick={() => void updateEmail(false)}>
+              이메일 알림 예약
+            </button>
+            {email.pending.length > 0 && (
+              <button type="button" className="btn btn--quiet" disabled={saving} onClick={() => void updateEmail(true)}>
+                대기 일정 취소
+              </button>
+            )}
+          </div>
+          {email.pending.length > 0 && (
+            <p>예약 {email.pending.length}건 · 다음 알림 {new Date(email.pending[0].due_at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul' })}</p>
+          )}
+          {status && <p role="status">{status}</p>}
+        </>
+      )}
       {error && <p className="form-error" role="alert">{error}</p>}
       {downloaded && <p role="status">받은 파일을 캘린더에 가져와 알림을 등록해 주세요.</p>}
     </form>
@@ -125,7 +185,7 @@ export function RecheckForm({ baseId }: { baseId: string }) {
         잔금 치르기 직전에 등기부를 새로 떼어 올리면 처음 분석과 비교해, 그 사이 근저당·가압류가 새로 생겼거나 선순위가
         늘었는지 알려 드려요. 주소·보증금은 처음 입력한 값을 그대로 써요.
       </p>
-      <RecheckReminder />
+      <RecheckReminder key={baseId} baseId={baseId} />
       {sending ? (
         <ProgressSteps
           title="새 등기부로 다시 확인하고 있어요"

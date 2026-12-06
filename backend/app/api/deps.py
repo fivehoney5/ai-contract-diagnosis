@@ -8,6 +8,7 @@ from app.clients.public_data import PublicDataClient
 from app.core.config import get_settings
 from app.services.analysis_engine import AnalysisEngine
 from app.services.analysis_store import AnalysisStore
+from app.services.reminders import ReminderStore
 
 
 def get_law_client() -> LawApiClient:
@@ -38,3 +39,8 @@ def get_analysis_engine() -> AnalysisEngine:
 @lru_cache
 def get_analysis_store() -> AnalysisStore:
     return AnalysisStore(get_settings().database_path)
+
+
+@lru_cache
+def get_reminder_store() -> ReminderStore:
+    return ReminderStore(get_settings().database_path)

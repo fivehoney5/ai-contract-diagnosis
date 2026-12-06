@@ -77,3 +77,24 @@ export function getAnalysis(id: string): Promise<AnalysisRecord> {
 export function listAnalyses(limit = 50): Promise<AnalysisListItem[]> {
   return request<AnalysisListItem[]>(`/analyses?limit=${limit}`)
 }
+
+type RegistryReminders = {
+  enabled: boolean
+  pending: { due_at: string; kind: 'payment' | 'periodic' }[]
+}
+
+export function getRegistryReminders(id: string, signal?: AbortSignal) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, { signal })
+}
+
+export function scheduleRegistryReminders(id: string, paymentAt: string, monitorUntil?: string) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payment_at: paymentAt, monitor_until: monitorUntil }),
+  })
+}
+
+export function cancelRegistryReminders(id: string) {
+  return request<RegistryReminders>(`/analyses/${encodeURIComponent(id)}/reminders`, { method: 'DELETE' })
+}

@@ -41,6 +41,20 @@ class Settings(BaseSettings):
     database_path: str = str(BACKEND_DIR / "var" / "analyses.db")
     max_upload_mb: int = 20
 
+    reminder_smtp_host: str = ""
+    reminder_smtp_port: int = Field(default=587, gt=0, le=65535)
+    reminder_smtp_security: Literal["starttls", "ssl"] = "starttls"
+    reminder_smtp_username: str = ""
+    reminder_smtp_password: SecretStr = SecretStr("")
+    reminder_sender: str = ""
+    reminder_recipient: str = ""
+
+    @property
+    def reminders_enabled(self) -> bool:
+        return self.database_path != ":memory:" and all(
+            value.strip() for value in (self.reminder_smtp_host, self.reminder_sender, self.reminder_recipient)
+        )
+
 
 @lru_cache
 def get_settings() -> Settings:
