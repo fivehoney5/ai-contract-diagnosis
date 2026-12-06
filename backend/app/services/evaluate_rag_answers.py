@@ -1,6 +1,7 @@
 """Generate a paired Gemini vs. RAG evaluation using only public questions."""
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -10,6 +11,15 @@ from app.clients.gemini import API_ROOT, GeminiEvidenceSelector
 
 ROOT = Path(__file__).resolve().parents[3]
 CASES = ROOT / "ai" / "eval" / "retrieval_cases.json"
+DEFAULT_EVAL_TIMEOUT = 30.0
+PROMPT_VERSION = 2
+
+
+def _positive_timeout(value):
+    seconds = float(value)
+    if not math.isfinite(seconds) or seconds <= 0:
+        raise argparse.ArgumentTypeError("Timeout must be a finite number of seconds greater than zero")
+    return seconds
 
 
 def compare_answers(cases, *, retrieve, generate, limit=3):
@@ -54,9 +64,12 @@ def make_generator(key, model, timeout, client):
     def generate(question, references):
         prompt = {
             "instruction": (
-                "공개 임대차 질문에 쉬운 한국어 1~2문장으로 답하세요. 확실하지 않으면 알려 주세요. "
-                "공개 자료가 있으면 그 자료에 근거한 내용과 해당 ID만 인용하고, 자료가 비어 있으면 "
-                "아는 범위에서 답하되 자체적으로 출처 ID를 지어내지 마세요."
+                "공개 임대차 질문의 핵심에 먼저 답하고 쉬운 한국어로 설명하세요. "
+                "결론을 바꾸는 조건이나 예외는 짧게 답하더라도 포함하세요. "
+                "신청과 절차 완료의 효력을 구분하고, 일반 순위와 예외적으로 먼저 지급받는 범위를 구분하세요. "
+                "질문에 없는 사실이나 조건의 충족 여부는 추정하지 마세요. "
+                "공개 자료가 있으면 자료에 근거한 내용과 해당 ID만 인용하고, 부족한 사실은 확인이 필요하다고 알려 주세요. "
+                "자료가 비어 있으면 아는 범위에서 답하되 출처 ID를 지어내지 마세요."
             ),
             "question": question, "public_evidence": references,
         }
@@ -118,6 +131,8 @@ def main():
     parser.add_argument("--cases", type=Path, default=CASES, help="Load labeled questions from this JSON file")
     parser.add_argument("--case", help="Run just one labeled case by ID")
     parser.add_argument("--model", help="Override GEMINI_MODEL for this run")
+    parser.add_argument("--timeout", type=_positive_timeout, default=DEFAULT_EVAL_TIMEOUT,
+                        help="Gemini timeout in seconds for this evaluation (default: %(default)s)")
     parser.add_argument("--out", type=Path, help="Also save the JSON report to this file")
     args = parser.parse_args()
     cases = json.loads(args.cases.read_text(encoding="utf-8"))
@@ -146,11 +161,14 @@ def main():
             parser.error("Configure a Gemini key and model before running the live evaluation")
         with httpx.Client() as client:
             try:
-                generate = make_generator(key, model, settings.gemini_timeout, client)
+                generate = make_generator(key, model, args.timeout, client)
             except ValueError as exc:
                 parser.error(str(exc))
             rows = compare_answers(cases, retrieve=retrieve, generate=generate)
-        result = {"model": model, "retrieval": args.retrieval, "case_count": len(rows), "results": rows}
+        result = {
+            "model": model, "retrieval": args.retrieval, "timeout_seconds": args.timeout,
+            "prompt_version": PROMPT_VERSION, "case_count": len(rows), "results": rows,
+        }
         exit_status = int(any(row[name]["status"] != "ok" for row in rows for name in ("llm_only", "rag")))
     report = json.dumps(result, ensure_ascii=False, indent=2) + "\n"
     if args.out is not None:
