@@ -55,11 +55,12 @@ def build_documents(case, font):
         row = ([rank, purpose, f"2020년1월{position}일 제{position}호", cause, holder], False)
         (gap if section == "gap" else eul).append(row)
 
+    eul_content = ("table", GAP_HEADERS, GAP_WIDTHS, eul) if eul else ("text", "기록사항 없음")
     blocks = [*title,
         ("title", "【 갑 구 】 ( 소유권에 관한 사항 )"),
         ("table", GAP_HEADERS, GAP_WIDTHS, gap),
         ("title", "【 을 구 】 ( 소유권 이외의 권리에 관한 사항 )"),
-        ("table", GAP_HEADERS, GAP_WIDTHS, eul),
+        eul_content,
     ]
     issued = date.fromisoformat(case.get("issued", TODAY.isoformat()))
     registry = make_pdf([blocks], font_path=font, header=header,
@@ -103,6 +104,7 @@ def evaluate_documents(cases, output_dir, *, scan=False):
         text = " ".join(item["text"] for item in contract["custom_terms"])
         checks[case["id"]] = {
             "registry_read": registry["data_status_item"]["status"] == "ok" if registry else None,
+            "registry_reason": registry["data_status_item"]["reason"] if registry else None,
             "contract_clause_matches": (
                 contract["extraction_status"] == "ok"
                 and re.sub(r"\s+", "", text).rstrip(".") == re.sub(r"\s+", "", expected_clause).rstrip(".")
@@ -136,6 +138,10 @@ def main():
     print(f"등기부 읽기 {report['registry_read']}/{report['registry_checked']}, "
           f"특약 일치 {report['contract_matches']}/{report['cases']}, "
           f"등급 일치 {report['grade_matches']}/{report['cases']}")
+    for row in report["results"]:
+        if (row["registry_read"] is False or not row["contract_clause_matches"]
+                or row["grade"] != row["expected_grade"] or row["missing_flags"] or row["unexpected_flags"]):
+            print(json.dumps(row, ensure_ascii=False))
     return int(
         report["registry_read"] != report["registry_checked"]
         or report["contract_matches"] != report["cases"]
