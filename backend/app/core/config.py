@@ -40,6 +40,8 @@ class Settings(BaseSettings):
     # 분석 결과 저장 (backend/var/는 .gitignore의 var/에 포함)
     database_path: str = str(BACKEND_DIR / "var" / "analyses.db")
     max_upload_mb: int = 20
+    # 로그인 세션 유지 기간(일). 지나면 다시 로그인합니다
+    session_days: int = Field(default=7, ge=1, le=30)
 
     reminder_smtp_host: str = ""
     reminder_smtp_port: int = Field(default=587, gt=0, le=65535)

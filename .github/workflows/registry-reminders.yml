@@ -5,7 +5,7 @@ on:
     paths:
       - '.github/workflows/registry-reminders.yml'
       - 'backend/app/**'
-      - 'backend/tests/test_reminder*.py'
+      - 'backend/tests/**'
       - 'frontend/src/**'
 
 permissions:
@@ -20,11 +20,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run reminder scheduling and API tests
+      - name: Run backend tests
         working-directory: backend
         run: |
           python -m pip install -r requirements-dev.txt
-          python -m pytest -q tests/test_reminders.py tests/test_reminder_api.py
+          python -m pytest -q
       - uses: actions/setup-node@v4
         if: ${{ !cancelled() }}
         with:
