@@ -5,6 +5,7 @@
 자세한 근거는 source에 그대로 두고 화면에서 '더 보기'로 보인다.
 
 문장만 만든다. 등급·level·수치 기준에는 영향이 없다.
+2026-12-07 문장마다 공식 원문(서울시·HUG·국토부 안내서·법령)과 대조해 단정·조건 누락을 고쳤다. 바꿀 때도 원문에 없는 단정이 없는지 같이 본다.
 """
 
 from __future__ import annotations
@@ -24,20 +25,21 @@ def _count(value) -> str:
 
 def _jeonse(f: dict) -> str:
     pct = _pct(f.get("value"))
-    head = f"보증금이 집값의 {pct}라서" if pct else "보증금이 집값에 비해 높아서"
+    head = f"보증금이 추정 시세의 {pct}라서" if pct else "보증금이 추정 시세에 비해 높아서"
     return f"{head}, 집이 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요."
 
 
 def _senior(f: dict) -> str:
     pct = _pct(f.get("value"))
-    head = (f"집에 먼저 잡힌 빚과 내 보증금을 합치면 집값의 {pct}라서" if pct
-            else "집에 먼저 잡힌 빚과 내 보증금을 합치면 집값에 가까워서")
+    head = (f"집에 먼저 잡힌 빚과 내 보증금을 합치면 추정 시세의 {pct}라서" if pct
+            else "집에 먼저 잡힌 빚과 내 보증금을 합치면 추정 시세에 가까워서")
     return f"{head}, 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요."
 
 
 def _inflation(f: dict) -> str:
     pct = _pct(f.get("value"))
-    head = f"이 집 매매가가 같은 동네 비슷한 집보다 {pct} 비싸서" if pct else "이 집 매매가가 같은 동네 비슷한 집보다 비싸서"
+    base = "이 새 건물의 거래 가격이 같은 동네 비슷한 면적·연식 집보다"
+    head = f"{base} ㎡당 {pct} 비싸서" if pct else f"{base} 비싸서"
     return f"{head}, 집값이 부풀려졌을 수 있어요."
 
 
@@ -66,24 +68,25 @@ def _outdated(f: dict) -> str:
 MESSAGES: dict[str, Callable[[dict], str] | str] = {
     "JEONSE_RATIO_HIGH": _jeonse,
     "SENIOR_BURDEN_HIGH": _senior,
-    "NO_BUILDING_TRADES": "같은 건물이 매매된 기록이 없어 집값을 확인할 수 없고, 새 건물이라면 집값이 부풀려졌을 수 있어요.",
+    "NO_BUILDING_TRADES": "준공한 지 얼마 안 된 새 건물인데 최근 같은 건물 매매 기록이 없어 집값을 확인할 수 없고, "
+                          "이런 집은 보증금이 집값보다 높아지는 깡통전세 위험에 놓이기 쉬워요.",
     "PRICE_INFLATION_SUSPECTED": _inflation,
     "NON_RESIDENTIAL": "계약할 호실이 주택이 아니라 가게·사무실 용도(근린생활시설)라서, "
                        "전세보증보험 가입이나 전세대출이 어려울 수 있어요.",
     "UNIT_PURPOSE_CHECK_NEEDED": "건물에 가게·사무실 용도가 섞여 있는데, 계약할 호실이 주택 용도인지 확인하지 못했어요.",
-    "VIOLATION_BUILDING_CHECK_NEEDED": "불법으로 늘리거나 고친 건물이면 전세대출·보증보험이 어려울 수 있는데, "
+    "VIOLATION_BUILDING_CHECK_NEEDED": "아파트가 아닌 건물이 불법으로 늘리거나 고친 위반건축물이면 전세보증보험 가입이 거절될 수 있는데, "
                                        "공공데이터로는 확인되지 않아요.",
     "OWNERSHIP_RESTRICTED": _restricted,
-    "PROVISIONAL_REGISTRATION": "다른 사람이 이 집을 넘겨받기로 미리 기록해 둔 가등기가 있어, "
-                                "집주인이 바뀌면 보증금을 돌려받지 못할 수 있어요.",
+    "PROVISIONAL_REGISTRATION": "다른 사람이 이 집에 대한 권리를 미리 잡아 둔 가등기가 있어, "
+                                "나중에 그 권리가 실행되면 내 계약이 보호받지 못할 수 있어요.",
     "TRUST_REGISTERED": "이 집의 실제 소유자는 집주인이 아니라 신탁회사라서, "
                         "신탁회사 동의 없이 계약하면 보증금을 보호받지 못할 수 있어요.",
-    "LEASE_RIGHT_REGISTERED": "이전 세입자가 보증금을 돌려받지 못해 남긴 기록(임차권등기)이 있어, "
+    "LEASE_RIGHT_REGISTERED": "보통 이전 세입자가 보증금을 돌려받지 못했을 때 남기는 기록(임차권등기)이 있어, "
                               "집주인이 보증금을 제때 돌려주지 못할 수 있어요.",
-    "JEONSE_RIGHT_EXISTS": "다른 사람의 전세권이 남아 있어, 지우지 않으면 그 사람이 나보다 먼저 보증금을 돌려받아요.",
+    "JEONSE_RIGHT_EXISTS": "다른 사람의 전세권이 남아 있어, 지우지 않으면 그 사람이 나보다 먼저 보증금을 돌려받는 순서가 돼요.",
     "SENIOR_AMOUNT_UNREADABLE": _senior_unreadable,
-    "LAND_RIGHT_CHECK_NEEDED": "땅에 대한 권리(대지권)가 안 보이거나 땅에 따로 잡힌 빚이 있을 수 있어, "
-                               "경매 때 보증금을 덜 돌려받을 수 있어요.",
+    "LAND_RIGHT_CHECK_NEEDED": "땅에 대한 권리(대지권)가 안 보이거나 땅에 따로 잡힌 권리(별도등기)가 있을 수 있어, "
+                               "집의 가치가 낮아져 경매 때 보증금을 덜 돌려받을 수 있어요.",
     "STRIKE_WITHOUT_CANCEL_ENTRY": _strike,
     "REGISTRY_OUTDATED": _outdated,
     "REGISTRY_ADDRESS_MISMATCH": "입력한 주소와 등기부 주소가 달라, 다른 집의 등기부일 수 있어요.",
