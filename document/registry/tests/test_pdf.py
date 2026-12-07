@@ -147,6 +147,11 @@ class RiskyPdfTest(unittest.TestCase):
                 self.assertEqual(r["senior_amount_used"], 360_000_000)
                 self.assertTrue(all(e["status"] == "active" for e in r["detail"]["entries"]))
                 self.assertIn("OWNERSHIP_RESTRICTED", {f["code"] for f in r["flags"]})
+                # 큰 글자가 칸 글자에 섞이면 접수일·권리자를 못 읽는다
+                for e in r["detail"]["entries"]:
+                    self.assertIsNotNone(e["receipt_date"], e)
+                    self.assertIsNotNone(e["holder"], e)
+                    self.assertFalse(set("열람용") & set(e.get("cause") or ""), e)
 
 
 @unittest.skipUnless(HAVE_LIBS, "pdfplumber·reportlab 없음")

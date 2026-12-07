@@ -172,6 +172,9 @@ def read_registry_pdf(source) -> RegistryDocument:
                          if any(abs(((c["top"] + c["bottom"]) / 2) - y) < (c["bottom"] - c["top"]) / 2 for c in struck_chars)}
 
             def keep(obj, _ys=strike_ys):
+                # 큰 "열 람 용" 글자는 칸 글자에 섞여 접수일·권리자를 깨뜨리므로 아예 뺀다
+                if obj.get("object_type") == "char" and obj["bottom"] - obj["top"] > MAX_STRIKE_CHAR_HEIGHT:
+                    return False
                 if obj.get("object_type") in ("line", "rect"):
                     h = obj["bottom"] - obj["top"]
                     if h <= MAX_LINE_THICKNESS and round((obj["top"] + obj["bottom"]) / 2, 1) in _ys:
