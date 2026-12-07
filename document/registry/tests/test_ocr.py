@@ -316,6 +316,9 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(cells["rank"], "2")
         self.assertEqual(cells["purpose"], "1번근저당권설정등기말소")
         self.assertEqual(cells["holder"], "근저당권자 가상은행")
+        # 진하게 찍힌 "열 람 용" 글자의 굵은 세로 획이 가운데에 더 가까워도 얇은 테두리를 고른다 (PR #118 리뷰)
+        d.rectangle([(350, 50), (364, 390)], fill="gray")
+        self.assertEqual(_header_cols(head, hm, _ink_mask(img, 200))[1:], cols[1:])
         # 테두리가 없으면(가상 사진) 예전처럼 머리글 왼쪽 끝을 쓴다
         self.assertEqual(_header_cols(head, hm, None)[1][0], head[1].x0)
 

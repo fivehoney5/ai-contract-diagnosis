@@ -38,6 +38,7 @@ STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으�
 RULE_GRAY_MAX = 200  # 표 테두리 찾을 때 이보다 어두우면 선으로 본다 (흐린 사진에서 가는 선은 회색이 됨)
 RULE_MIN_COVER = 0.80  # 첫 칸-마지막 칸 머리글 구간에서 이 비율 이상 이어지면 표 가로 테두리
 VCOL_MIN_COVER = 0.90  # 머리글 높이에서 이 비율 이상 이어지면 칸 사이 세로 테두리
+VCOL_MAX_WIDTH = 6  # 세로 테두리 최대 폭(픽셀, 216dpi. 실제 등기부 렌더·사진에서 1-3). 이보다 넓으면 글자 획 등으로 보고 테두리로 쓰지 않는다
 # 표 행처럼 보이는 줄 (날짜·금액). 머리글을 못 읽어 버린 줄 중 이런 줄이 있으면 표를 놓친 것이다
 ROW_LIKE_RE = re.compile(r"\d{4}\s*년\s*\d{1,2}\s*월|금\s*[\d,.]+\s*원")
 RANK_RE = re.compile(r"^\d{1,3}(?:-\d{1,3})?(?:\(전\d+(?:-\d+)?\))?$")
@@ -403,11 +404,22 @@ def _vertical_rule_x(mask, x0: float, x1: float, y0: float, y1: float) -> float 
     if b - a < 3 or u - t < 5:
         return None
     frac = mask[t:u, a:b].mean(axis=0)
-    hit = [a + i for i, v in enumerate(frac) if v >= VCOL_MIN_COVER]
-    if not hit:
+    # 이어진 열 묶음(선 한 줄)마다 가운데 x. 표 테두리는 얇다. 진하게 찍힌 "열 람 용" 글자의 굵은 세로 획은
+    # 폭이 넓어 테두리로 보지 않는다 (PR #118 리뷰)
+    lines, run = [], []
+    for i, v in enumerate(frac):
+        if v >= VCOL_MIN_COVER:
+            run.append(a + i)
+        elif run:
+            lines.append(run)
+            run = []
+    if run:
+        lines.append(run)
+    xs = [(r[0] + r[-1]) / 2 for r in lines if len(r) <= VCOL_MAX_WIDTH]
+    if not xs:
         return None
     mid = (x0 + x1) / 2
-    return float(min(hit, key=lambda x: abs(x - mid)))
+    return float(min(xs, key=lambda x: abs(x - mid)))
 
 
 def _header_cols(line: list[Box], hm: dict[int, str], light) -> list[tuple[float, str]]:
