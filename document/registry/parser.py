@@ -98,7 +98,8 @@ ORG_WORDS = (
 
 RRN_RE = re.compile(r"\d{6}\s*-\s*[\d*]{7}")
 CANCEL_REF_RE = re.compile(r"(\d+(?:-\d+)?)번")
-CANCEL_PART_RE = re.compile(r"\d+(?:-\d+)?번\D*?말소")  # "1번근저당권설정등기말소"
+# "1번근저당권설정등기말소", 여러 건을 한 줄로 말소하는 "2번근저당권설정, 4번근저당권설정, 5번근저당권설정 등기말소"
+CANCEL_PART_RE = re.compile(r"(?:\d+(?:-\d+)?번[^\d,]*,)*\d+(?:-\d+)?번\D*?말소")
 AMOUNT_RE = re.compile(r"금\s*([\d,]+)\s*원")
 DATE_RE = re.compile(r"(\d{4})년\s*(\d{1,2})월\s*(\d{1,2})일")
 

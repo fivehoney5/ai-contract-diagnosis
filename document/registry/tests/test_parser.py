@@ -55,6 +55,7 @@ class ClassifyTest(unittest.TestCase):
             "소유권이전": "ownership_transfer",
             "1번근저당권설정등기말소": "cancellation",
             "2-1번근저당권변경등기말소": "cancellation",
+            "2번근저당권설정,\n4번근저당권설정,\n5번근저당권설정\n등기말소": "cancellation",
             "저당권설정": "hypothec",
         }
         for purpose, kind in cases.items():
@@ -71,6 +72,9 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(cancel_refs("1번근저당권설정등기말소"), ["1"])
         self.assertEqual(cancel_refs("소유권이전\n3번신탁등기말소"), ["3"])
         self.assertEqual(cancel_refs("근저당권설정"), [])
+        # 여러 건을 한 줄로 말소 (실제 등기부에서 확인, 2026-12-07)
+        self.assertEqual(cancel_refs("2번근저당권설정,\n4번근저당권설정,\n5번근저당권설정\n등기말소"), ["2", "4", "5"])
+        self.assertEqual(cancel_refs("1번가압류, 2-1번근저당권변경 등기말소"), ["1", "2-1"])
 
 
 class AmountMaskTest(unittest.TestCase):
@@ -110,6 +114,25 @@ class EntriesTest(unittest.TestCase):
         self.assertEqual(by_rank(es, "eul", "5").cancelled_by, "6")
         self.assertEqual(by_rank(es, "eul", "2").status, "active")
         self.assertEqual(summarize(es)["senior_amount_total"], 50_000_000)
+
+    def test_multi_cancel_line(self):
+        """한 줄이 여러 근저당을 말소하면, 그 줄을 근저당으로 세지 않고 가리킨 근저당을 모두 말소한다.
+        예전에는 마지막 "5번…말소"만 떼어 남은 "2번근저당권설정, 4번근저당권설정,"을 금액 없는 근저당으로 봤다."""
+        rows = [
+            R("eul", "1", "근저당권설정", "채권최고액 금100,000,000원"),
+            R("eul", "2", "근저당권설정", "채권최고액 금200,000,000원"),
+            R("eul", "3", "근저당권설정", "채권최고액 금300,000,000원"),
+            R("eul", "4", "근저당권설정", "채권최고액 금400,000,000원"),
+            R("eul", "5", "1번근저당권설정,\n2번근저당권설정,\n4번근저당권설정\n등기말소"),
+        ]
+        es = build_entries(rows, trust_strike=False)  # 취소선 없이 말소 등기만으로 (사진·OCR 경로와 같음)
+        self.assertEqual(by_rank(es, "eul", "5").kind, "cancellation")
+        for rank in ("1", "2", "4"):
+            self.assertEqual(by_rank(es, "eul", rank).status, "cancelled")
+            self.assertEqual(by_rank(es, "eul", rank).cancelled_by, "5")
+        s = summarize(es)
+        self.assertEqual(s["senior_amount_total"], 300_000_000)
+        self.assertEqual(s["senior_amount_missing_ranks"], [])
 
     def test_partial_strike_is_not_cancel(self):
         es = build_entries([R("eul", "1", "근저당권설정", "채권최고액 금10,000,000원", struck=0.3)])
