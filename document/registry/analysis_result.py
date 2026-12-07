@@ -30,8 +30,9 @@ LEVEL_DANGER = "위험"
 LEVEL_CAUTION = "주의"
 LEVEL_CHECK = "확인필요"
 
-# [초안] 팀 합의 전 값 (docs/risk-rules.md). 7일은 공식 수치가 아니라 팀 기준 (체크리스트는 "잔금 전 재확인"만 안내)
+# 7일은 공식 수치가 아니라 팀 기준 (체크리스트는 "잔금 전 재확인"만 안내, docs/risk-rules.md)
 REGISTRY_MAX_AGE_DAYS = 7
+# [초안] 신탁등기 등급. 신탁사 동의서가 있으면 주의로 낮출지 팀 결정 전 (docs/risk-rules.md 5번)
 TRUST_LEVEL = LEVEL_DANGER
 # 스캔본·사진 OCR 평균 신뢰도가 이보다 낮으면 판단보류. 공식 수치가 아니라 가상 등기부 사진 시험으로 정한 팀 기준
 # (2026-12-05 흐림·저해상도 시험에서 판단보류가 아닌 결과에 금액 오독 없음. docs/risk-rules.md)
