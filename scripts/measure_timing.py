@@ -240,7 +240,7 @@ def main():
 
     print(f"검색 모드={settings.rag_search_mode}, Gemini 타임아웃={settings.gemini_timeout}s, "
           f"Gemini 설정={'있음' if gemini_configured else '없음'}", flush=True)
-    run_once(scenarios[0], "cache", 0)  # 준비 실행(모듈·OCR·검색 색인 불러오기). 기록하지 않음
+    run_once(scenarios[0], args.modes[0], 0)  # 준비 실행(모듈·OCR·검색 색인 불러오기). 기록하지 않음. 고른 캐시 방식 그대로
     rows = []
     for round_no in range(1, args.repeat + 1):
         for mode in args.modes:
@@ -256,6 +256,11 @@ def main():
     client.close()
     shutil.rmtree(work, ignore_errors=True)
     print(f"저장: {args.out}")
+
+
+def _ok(row) -> bool:
+    """성공한 분석(HTTP 2xx)만 시간·목표 달성 집계에 넣습니다. CSV에서 읽으면 HTTP가 문자열이라 str로 봅니다."""
+    return str(row["HTTP"]).startswith("2")
 
 
 def summary(rows, settings):
@@ -275,24 +280,37 @@ def summary(rows, settings):
         "- 전체 = POST /api/analyses 요청부터 응답까지. 값은 3회 중앙값(초), 최대는 3회 중 가장 느린 값",
         "- 개발 PC(정현 노트북, Windows) 한 대에서 잰 값. 시연 서버·다른 PC에서는 달라질 수 있음",
         "- 빈칸(-)은 그 단계가 불리지 않은 경우",
+        "- 시간과 60초 판정은 성공한 분석(HTTP 2xx)만으로 계산. 실패한 분석은 '성공/실패' 칸에만 셈",
         "",
-        "| 시나리오 | 캐시 | 전체 중앙값 | 전체 최대 | 60초 이내 | " + " | ".join(c.removesuffix("(s)") for c in stage_cols)
+        "| 시나리오 | 캐시 | 성공/실패 | 전체 중앙값 | 전체 최대 | 60초 이내 | " + " | ".join(c.removesuffix("(s)") for c in stage_cols)
         + " | 검색 횟수 | Gemini 요청/수신/반영 | Gemini 상태 | 공공데이터 출처 |",
-        "|" + "---|" * (9 + len(stage_cols)),
+        "|" + "---|" * (10 + len(stage_cols)),
     ]
-    for (no, name, cache), rs in sorted(groups.items()):
+    for (no, name, cache), group in sorted(groups.items()):
+        rs = [r for r in group if _ok(r)]
+        counts = f"{len(rs)}/{len(group) - len(rs)}"
+        if not rs:  # 성공이 없으면 시간도 목표 달성도 판단할 수 없음
+            lines.append(f"| {no}. {name} | {cache} | {counts} | - | - | 판단 불가 | "
+                         + " | ".join("-" for _ in stage_cols) + " | - | - | - | - |")
+            continue
         totals = [r["전체(s)"] for r in rs]
         states = sorted({r["Gemini 상태"] for r in rs})
         g = rs[-1]
         lines.append(
-            f"| {no}. {name} | {cache} | {statistics.median(totals):.2f} | {max(totals):.2f} | "
+            f"| {no}. {name} | {cache} | {counts} | {statistics.median(totals):.2f} | {max(totals):.2f} | "
             f"{'예' if max(totals) <= 60 else '아니오'} | "
             + " | ".join(med([r[c] for r in rs]) for c in stage_cols)
             + f" | {g['검색 횟수']} | {g['Gemini 요청']}/{g['Gemini 응답 수신']}/{g['Gemini 최종 반영']}"
             f" | {', '.join(states)} | {', '.join(sorted({r['공공데이터 출처'] for r in rs}))} |"
         )
-    worst = max(r["전체(s)"] for r in rows)
-    lines += ["", f"전체 {len(rows)}회 중 가장 느린 분석: {worst:.2f}초 (목표 60초)"]
+    ok_rows = [r for r in rows if _ok(r)]
+    failed = len(rows) - len(ok_rows)
+    lines.append("")
+    if ok_rows:
+        worst = max(r["전체(s)"] for r in ok_rows)
+        lines.append(f"전체 {len(rows)}회 중 성공 {len(ok_rows)}회, 실패 {failed}회. 성공한 분석 중 가장 느린 것: {worst:.2f}초 (목표 60초)")
+    else:
+        lines.append(f"전체 {len(rows)}회 모두 실패해 60초 목표 달성 여부를 판단할 수 없음")
     return "\n".join(lines) + "\n"
 
 
