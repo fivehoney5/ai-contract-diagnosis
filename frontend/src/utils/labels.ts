@@ -64,7 +64,7 @@ export const FLAG_TEXT: Record<string, FlagText> = {
   },
   JEONSE_RIGHT_EXISTS: {
     title: '전세권이 남아 있어요',
-    reason: '다른 사람의 전세권이 남아 있으면 그 사람이 나보다 먼저 보증금을 돌려받아요.',
+    reason: '다른 사람의 전세권이 남아 있으면 그 사람이 나보다 먼저 보증금을 돌려받는 순서가 돼요.',
     action: '이전 세입자의 전세권이면 잔금 전에 말소한다는 특약을 넣으세요.',
     unit: 'count',
   },
