@@ -295,6 +295,7 @@ class FlagsTest(unittest.TestCase):
         self.assertEqual(fl["LAND_RIGHT_CHECK_NEEDED"]["level"], "확인필요")
         self.assertEqual(fl["REGISTRY_OUTDATED"]["value"], 25)
         self.assertEqual(fl["REGISTRY_OUTDATED"]["threshold"], 7)
+        self.assertIn("7일은 팀 기준", fl["REGISTRY_OUTDATED"]["source"])  # 7일은 공식 수치가 아님
         # 일반 건물(집합건물 아님)은 대지권 신호 대신 선순위 보증금 확인 안내
         general = self.codes(registry_flags(self.summary(), self.title(land=False), is_collective=False,
                                             issued=None, today=None))

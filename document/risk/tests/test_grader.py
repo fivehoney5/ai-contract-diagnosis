@@ -167,6 +167,17 @@ class BandTest(unittest.TestCase):
         self.assertNotIn("팀 기준", f["source"])
         self.assertNotIn("초안", f["source"])
 
+    def test_default_jeonse_source_splits_team_and_seoul(self):
+        # 70%는 공식 근거가 없어 팀 기준, 80% 초과 위험은 서울시 '내 손안에 서울'(2023.05.17) 안내
+        f = ratio_flags({"jeonse_ratio": 0.75, "senior_burden_ratio": None})[0]
+        self.assertTrue(f["source"].endswith("(70% 이상 주의는 팀 기준, 80% 초과 위험은 서울시 안내)"))
+        self.assertNotIn("위험 (팀 기준)", f["source"])
+
+    def test_jeonse_danger_changed_falls_back_to_team(self):
+        f = ratio_flags({"jeonse_ratio": 0.75, "senior_burden_ratio": None}, RiskConfig(jeonse_danger=0.9))[0]
+        self.assertTrue(f["source"].endswith("(팀 기준)"))
+        self.assertNotIn("서울시", f["source"])
+
     def test_only_danger_boundary_changed_falls_back_to_team(self):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75}, RiskConfig(senior_caution=0.65))[0]
         self.assertIn("(팀 기준)", f["source"])

@@ -32,7 +32,7 @@ from .pdf_reader import (
 
 PDF_RENDER_DPI = 216  # 스캔 PDF를 그림으로 바꿀 때 해상도 (계약서 모듈과 같음)
 EMPTY_EUL_MIN_SCORE = 0.90  # 명시적인 빈 을구 표기만 인정
-AMOUNT_MIN_SCORE = 0.90  # 금액 상자 OCR 점수가 이보다 낮으면 금액을 믿지 않는다
+AMOUNT_MIN_SCORE = 0.90  # 금액 상자 OCR 점수가 이보다 낮으면 금액을 믿지 않는다 (공식 수치가 아닌 팀 기준, docs/risk-rules.md)
 STRIKE_MIN_COVER = 0.70  # 가로선이 상자 폭의 이 비율 이상을 지나면 취소선
 STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으로 본다 (노이즈). 크게 하면 글자 사이가 이어져 오판한다
 RULE_GRAY_MAX = 200  # 표 테두리 찾을 때 이보다 어두우면 선으로 본다 (흐린 사진에서 가는 선은 회색이 됨)

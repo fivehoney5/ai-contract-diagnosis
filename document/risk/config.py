@@ -87,9 +87,19 @@ def _pct(x: float) -> str:
     return f"{round(x * 100):g}%"
 
 
+# 서울시 '내 손안에 서울' 「전세 사기 피하는 법…계약 전 꼭 확인해야 할 8가지」(2023.05.17)
+# https://mediahub.seoul.go.kr/archives/2007948 "전세가율 = 전세가격 / 매매가격, 80% 초과 시 위험!". 70%는 이 글에 없음.
+# 위험 경계가 이 값일 때만 서울시를 출처로 적고, 주의 경계는 공식 근거가 없어 늘 팀 기준으로 적는다
+SEOUL_JEONSE_DANGER = 0.8
+
+
 def jeonse_source(cfg: RiskConfig) -> str:
-    return (f"국토교통부 실거래가 기반 전세가율 보증금/추정 시세, {_pct(cfg.jeonse_caution)} 이상 주의 / "
-            f"{_pct(cfg.jeonse_danger)} 초과 위험 (팀 기준)")
+    band = (f"국토교통부 실거래가 기반 전세가율 보증금/추정 시세, {_pct(cfg.jeonse_caution)} 이상 주의 / "
+            f"{_pct(cfg.jeonse_danger)} 초과 위험")
+    if cfg.jeonse_danger == SEOUL_JEONSE_DANGER:
+        return (f"{band} ({_pct(cfg.jeonse_caution)} 이상 주의는 팀 기준, "
+                f"{_pct(cfg.jeonse_danger)} 초과 위험은 서울시 안내)")
+    return f"{band} (팀 기준)"
 
 
 # HUG 전세보증금반환보증 보증료의 부채비율((선순위 채권금액+전세보증금)/주택가액) 구간 경계: 70% 이하 / 80% 이하 / 80% 초과.

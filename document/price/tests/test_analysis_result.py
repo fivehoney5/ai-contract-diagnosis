@@ -203,7 +203,7 @@ class OtherTests(unittest.TestCase):
         self.assertEqual(flag["threshold"], 0.3)
         self.assertAlmostEqual(flag["value"], 400 / 301 - 1, places=3)
         self.assertTrue(flag["source"].startswith("주변 시세보다 높아요. 감정평가나 주변 시세를 확인하세요."))
-        self.assertIn("30%는 공식 수치가 아니라 안내를 띄우는 팀 기준", flag["source"])
+        self.assertIn("3년과 30%는 공식 수치가 아니라 안내를 띄우는 팀 기준", flag["source"])
 
     def test_non_residential_flag(self):
         def reg(bjdong_cd, jibun, **kw):
