@@ -1,12 +1,13 @@
 from dataclasses import replace
 
 import pytest
-from fastapi.testclient import TestClient
 
 from app.api.deps import get_analysis_engine, get_analysis_store
+from app.core.config import get_settings
 from app.main import app
 from app.services.analysis_engine import AnalysisEngine, AnalysisInput
 from app.services.analysis_store import AnalysisStore
+from tests.conftest import logged_in_client
 
 ADDRESS_OK = {"status": "ok", "reason_code": None, "reason": None, "address": {"address_key": "1168010100-0123-0000"}}
 REGISTRY_OK = {
@@ -159,7 +160,7 @@ def client():
     store = AnalysisStore(":memory:")
     app.dependency_overrides[get_analysis_engine] = lambda: fake_engine(calls)
     app.dependency_overrides[get_analysis_store] = lambda: store
-    yield TestClient(app), calls
+    yield logged_in_client(), calls
     app.dependency_overrides.clear()
 
 
@@ -203,6 +204,23 @@ def test_create_rejects_bad_input(client):
     single_pdf = http.post("/api/analyses", data=base, files={"registry_file": ("a.pdf", b"%PDF", "application/pdf")})
     assert single_pdf.status_code == 201 and single_pdf.json()["input"]["registry_pages"] == 1
     assert http.get("/api/analyses/nope").status_code == 404
+
+
+def test_upload_errors_speak_haeyo_style(client, monkeypatch):
+    """업로드 오류도 화면에 그대로 나오므로 다른 안내처럼 해요체로 씁니다 (#85 리뷰)."""
+    http, _ = client
+    base = {"address": "주소", "property_type": "아파트", "deposit": "1"}
+    monkeypatch.setattr(get_settings(), "max_upload_mb", 1)
+    errors = [
+        http.post("/api/analyses", data=base, files={"registry_file": ("a.txt", b"hi", "text/plain")}),
+        http.post("/api/analyses", data=base, files={"registry_file": ("a.pdf", b"x" * (1024 * 1024 + 1), "application/pdf")}),
+        http.post("/api/analyses", data=base, files={"registry_file": ("a.pdf", b"", "application/pdf")}),
+        http.get("/api/analyses/nope"),
+    ]
+    assert [r.status_code for r in errors] == [415, 413, 400, 404]
+    details = [r.json()["detail"] for r in errors]
+    assert not any("습니다" in d or "입니다" in d for d in details), details
+    assert "1MB를 넘어요" in details[1] and details[3] == "분석 결과가 없어요."
 
 def test_engine_adds_report_before_persistence():
     from ai.report_cards import enrich_analysis_result

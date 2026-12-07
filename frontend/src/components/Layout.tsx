@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router'
+import { useAuth } from '../auth/context'
 
 export function Layout() {
   const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { status, user, logout } = useAuth()
   // 화면이 바뀌면 맨 위부터 보이게 한다 (업로드 화면에서 내려간 스크롤이 리포트에 남지 않게)
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -31,6 +34,36 @@ export function Layout() {
             </NavLink>
             <NavLink to="/history">분석 이력</NavLink>
           </nav>
+          <div className="topbar__account">
+            {status === 'in' ? (
+              <>
+                {user && (
+                  <span className="topbar__user">
+                    <span className="visually-hidden">로그인한 아이디 </span>
+                    {user.username}
+                  </span>
+                )}
+                <button
+                  type="button"
+                  className="btn btn--quiet btn--small"
+                  onClick={async () => {
+                    await logout()
+                    navigate('/login', { replace: true })
+                  }}
+                >
+                  로그아웃
+                </button>
+              </>
+            ) : (
+              status === 'out' &&
+              pathname !== '/login' &&
+              pathname !== '/signup' && (
+                <NavLink to="/login" className="btn btn--quiet btn--small">
+                  로그인
+                </NavLink>
+              )
+            )}
+          </div>
         </div>
       </header>
       <main id="main" className="page">

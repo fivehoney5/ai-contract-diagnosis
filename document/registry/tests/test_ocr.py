@@ -170,6 +170,20 @@ class FakeOcrTest(unittest.TestCase):
         p = [it for it in basic_page() if not 530 <= it[1][0][1] <= 570]
         self.assert_failed(self.run_pages([p]), "을구 제목은 읽었지만")
 
+    def test_explicit_empty_eul_is_read_but_low_confidence_and_wrong_section_fail(self):
+        empty_eul = [it for it in basic_page() if not 530 <= it[1][0][1] <= 570]
+        result = self.run_pages([empty_eul + [box("기록사항 없음", 160, 540)]])
+        self.assertEqual(result["data_status_item"]["status"], "ok", result["data_status_item"])
+        self.assertEqual(result["senior_amount_used"], 0)
+        self.assert_failed(
+            self.run_pages([empty_eul + [box("기록사항 없음", 160, 540, score=0.70)]]),
+            "을구 제목은 읽었지만",
+        )
+        self.assert_failed(
+            self.run_pages([empty_eul + [box("기록사항 없음", 160, 110)]]),
+            "을구 제목은 읽었지만",
+        )
+
     def test_gap_missing_fails(self):
         # 갑구(소유권)를 못 읽으면 가압류·압류를 확인할 수 없다
         p = [it for it in basic_page() if not 150 <= it[1][0][1] <= 330]

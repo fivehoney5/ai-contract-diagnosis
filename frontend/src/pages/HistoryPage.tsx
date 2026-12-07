@@ -23,7 +23,9 @@ export function HistoryPage() {
     <div className="history">
       <header className="page-head">
         <h1>분석 이력</h1>
-        <p className="lede">지금까지 분석한 계약이에요. 같은 집을 다시 분석하거나 등기부를 다시 확인하면 새 줄로 남아요.</p>
+        <p className="lede">
+          내 아이디로 분석한 계약이에요. 같은 집을 다시 분석하거나 등기부를 다시 확인하면 새 줄로 남아요.
+        </p>
       </header>
 
       {error ? (
@@ -37,6 +39,8 @@ export function HistoryPage() {
       ) : items.length === 0 ? (
         <div className="empty">
           <p>아직 분석한 계약이 없어요.</p>
+          {/* 로그인 기능 전에 저장된 분석은 사용자가 없어 누구의 이력에도 나오지 않는다 (backend README) */}
+          <p className="field__help">로그인 기능이 생기기 전에 한 분석은 이력에 나오지 않아요.</p>
           <Link to="/" className="btn btn--primary">
             첫 서류 올리기
           </Link>
