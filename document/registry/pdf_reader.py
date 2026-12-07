@@ -48,6 +48,9 @@ HEADER_KEYS = (
 # 취소선 판정 (글자 높이 대비 위치, 선 두께)
 STRIKE_BAND = (0.25, 0.80)  # 글자 위쪽에서 25%-80% 사이를 지나면 취소선
 MAX_LINE_THICKNESS = 2.0
+# 이보다 큰 글자는 취소선 판정에서 뺀다. 열람용 PDF 가운데의 "열 람 용"(52pt)은 표 가로 테두리가 글자 가운데를
+# 지나므로, 빼지 않으면 테두리를 취소선으로 보고 지워 위아래 행이 합쳐지거나 통째로 빠진다. 본문 글자는 10pt 안팎.
+MAX_STRIKE_CHAR_HEIGHT = 20.0
 
 
 class NoTextLayerError(Exception):
@@ -97,7 +100,7 @@ def _strike_segments(page) -> list[tuple[float, float, float]]:
 
 def _is_struck(ch: dict, segs) -> bool:
     h = ch["bottom"] - ch["top"]
-    if h <= 0:
+    if h <= 0 or h > MAX_STRIKE_CHAR_HEIGHT:
         return False
     lo = ch["top"] + h * STRIKE_BAND[0]
     hi = ch["top"] + h * STRIKE_BAND[1]
@@ -169,6 +172,9 @@ def read_registry_pdf(source) -> RegistryDocument:
                          if any(abs(((c["top"] + c["bottom"]) / 2) - y) < (c["bottom"] - c["top"]) / 2 for c in struck_chars)}
 
             def keep(obj, _ys=strike_ys):
+                # 큰 "열 람 용" 글자는 칸 글자에 섞여 접수일·권리자를 깨뜨리므로 아예 뺀다
+                if obj.get("object_type") == "char" and obj["bottom"] - obj["top"] > MAX_STRIKE_CHAR_HEIGHT:
+                    return False
                 if obj.get("object_type") in ("line", "rect"):
                     h = obj["bottom"] - obj["top"]
                     if h <= MAX_LINE_THICKNESS and round((obj["top"] + obj["bottom"]) / 2, 1) in _ys:

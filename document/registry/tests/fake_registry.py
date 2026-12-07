@@ -21,6 +21,7 @@ FONT = "FakeKorean"
 SIZE = 8
 LINE = 11
 PAD = 3
+WATERMARK_SIZE = 52  # 인터넷등기소 열람용 PDF의 "열 람 용" 글자 크기 (pt)
 
 GAP_HEADERS = ["순위번호", "등 기 목 적", "접 수", "등 기 원 인", "권리자 및 기타사항"]
 GAP_WIDTHS = [45, 95, 80, 85, 215]
@@ -48,13 +49,15 @@ def _register(font_path):
 
 
 def make_pdf(pages, *, font_path=None, header="[집합건물] 서울특별시 강서구 가상동 123-4 가상빌라 제3층 제302호",
-             issued="열람일시 : 2026년11월20일 10시00분00초") -> bytes:
+             issued="열람일시 : 2026년11월20일 10시00분00초", watermark_row: int | None = None) -> bytes:
     """pages: 쪽마다 블록 목록. 블록은
         ("title", "【 갑 구 】 ( 소유권에 관한 사항 )")
         ("table", headers, widths, rows)  rows의 각 행은 (칸 목록, 말소여부). 칸 안 줄바꿈은 \\n
         ("text", "아무 글")
+    watermark_row: 열람용 등기부처럼 큰 "열 람 용" 글자(52pt)를 쪽마다 찍는다. 그 쪽에 그린 표 행(머리글 포함)을
+        0부터 셀 때 이 번호 행의 아래 테두리가 글자 가운데를 지나게 놓는다.
     """
-    from reportlab.lib.colors import black, red
+    from reportlab.lib.colors import black, lightgrey, red
     from reportlab.lib.pagesizes import A4
     from reportlab.pdfgen import canvas
 
@@ -70,6 +73,8 @@ def make_pdf(pages, *, font_path=None, header="[집합건물] 서울특별시 �
         if header:
             c.drawString(left, y, header)
         y -= 25
+        row_no = 0
+        mark_y = None
         for blk in blocks:
             if blk[0] in ("title", "text"):
                 c.setFont(FONT, SIZE + 2 if blk[0] == "title" else SIZE)
@@ -86,7 +91,11 @@ def make_pdf(pages, *, font_path=None, header="[집합건물] 서울특별시 �
                 for w, ls in zip(widths, lines):
                     c.setStrokeColor(black)
                     c.setLineWidth(0.5)
-                    c.rect(x, y - h, w, h, stroke=1, fill=0)
+                    if watermark_row is None:
+                        c.rect(x, y - h, w, h, stroke=1, fill=0)
+                    else:  # 실제 열람용 PDF처럼 테두리를 선(line)으로 긋는다
+                        for x0, y0, x1, y1 in ((x, y, x + w, y), (x, y - h, x + w, y - h), (x, y, x, y - h), (x + w, y, x + w, y - h)):
+                            c.line(x0, y0, x1, y1)
                     for i, t in enumerate(ls):
                         ty = y - PAD - (i + 1) * LINE + 3
                         c.setFillColor(black)
@@ -98,7 +107,16 @@ def make_pdf(pages, *, font_path=None, header="[집합건물] 서울특별시 �
                             c.line(x + 2, ty + SIZE * 0.33, x + 4 + tw, ty + SIZE * 0.33)
                     x += w
                 y -= h
+                if row_no == watermark_row:
+                    mark_y = y
+                row_no += 1
             y -= 15
+        if mark_y is not None:
+            c.setFillColor(lightgrey)
+            c.setFont(FONT, WATERMARK_SIZE)
+            c.drawCentredString(W / 2, mark_y - WATERMARK_SIZE * 0.35, "열 람 용")
+            c.setFillColor(black)
+            c.setFont(FONT, SIZE)
         if issued:
             c.setStrokeColor(black)
             c.drawString(left, 30, issued)
