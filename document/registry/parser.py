@@ -47,6 +47,8 @@ KIND_RULES = (
     ("신탁", "trust"),
     ("소유권보존", "ownership_preservation"),
     ("소유권이전", "ownership_transfer"),
+    # 공유자 모두의 지분을 한 번에 넘기는 등기. 소유권 전부가 바뀐다 (한 공유자 지분만 넘기는 "N번 갑 지분전부이전"은 아님)
+    ("공유자전원지분전부이전", "ownership_transfer"),
 )
 
 KIND_LABEL = {
@@ -291,6 +293,34 @@ NON_RESIDENTIAL_WORD = "근린생활시설"
 RESIDENTIAL_WORDS = ("주택", "다가구", "다세대", "연립", "아파트", "오피스텔")
 
 
+# 표제부 "2번 별도등기 말소", "2번 별도등기 중 일부말소 별도등기 있음 …"(남은 내용은 같은 행에 다시 적힘)
+SEPARATE_LAND_CANCEL_RE = re.compile(r"(\d+)번별도등기(?:중일부)?말소")
+
+
+def _has_active_separate_land(rows: list[Row]) -> bool:
+    """표제부(토지의 표시·대지권의 표시)에 아직 말소되지 않은 "별도등기 있음"이 있는지.
+
+    별도등기는 나중에 "N번 별도등기 말소" 행으로 지워지고 원래 행에는 취소선이 그어진다. 취소선(PDF)이나
+    말소 행(사진·스캔은 취소선을 믿지 않으므로)으로 지워진 행은 빼고, 같은 표 안의 순위번호만 본다.
+    """
+    found = False
+    for sub in {r.subsection for r in rows if r.section == "title"}:
+        sub_rows = [r for r in rows if r.section == "title" and r.subsection == sub]
+        cancelled = set()
+        for r in sub_rows:
+            # 순위번호 칸은 빼고 본다 (붙여 쓰면 "3" + "2번 별도등기 말소"가 "32번"이 된다)
+            cancelled.update(SEPARATE_LAND_CANCEL_RE.findall(norm(" ".join(r.raw_cells[1:]))))
+        for r in sub_rows:
+            text = norm(" ".join(r.raw_cells))
+            if "별도등기있음" not in text or r.struck_ratio >= STRIKE_RATIO:
+                continue
+            m = re.match(r"\d+", norm(r.raw_cells[0]) if r.raw_cells else "")
+            if m and m.group(0) in cancelled:
+                continue
+            found = True
+    return found
+
+
 def parse_title(rows: list[Row], header_text: str = "") -> dict:
     """표제부에서 주소, 전유 면적, 구조, 대지권 여부를 꺼낸다 (말소되지 않은 가장 마지막 행 기준)."""
 
@@ -336,8 +366,7 @@ def parse_title(rows: list[Row], header_text: str = "") -> dict:
         m = re.match(r"\S+?조(?=\s|$)", " ".join(building.cells.get("detail", "").split()))
         structure = m.group(0) if m else None
 
-    all_title_text = " ".join(norm(" ".join(r.raw_cells)) for r in rows if r.section == "title")
-    separate_land = "별도등기있음" in all_title_text
+    separate_land = _has_active_separate_land(rows)
     building_detail = norm(building.cells.get("detail", "")) if building is not None else ""
     unit_detail = norm(unit.cells.get("detail", "")) if unit is not None else ""
     return {
