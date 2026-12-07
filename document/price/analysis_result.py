@@ -29,6 +29,7 @@ from .estimator import (
     INFLATION_THRESHOLD,
     INFLATION_WARNING,
     INSUFFICIENT_SAMPLES,
+    NEW_BUILDING_YEARS,
     NO_BUILDING_TRADES,
     NO_TRADES_IN_DONG,
     NO_TRADES_IN_REGION,
@@ -100,9 +101,9 @@ INFLATION_NOTICE = "주변 시세보다 높아요. 감정평가나 주변 시세
 
 def inflation_source(label: str, threshold: float) -> str:
     """신축 부풀림 의심 안내 문구. 앞 문장은 화면 안내, 괄호 안은 근거."""
-    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 3년 이내 신축의 ㎡당 가격이 같은 동 비슷한 면적·연식 "
-            f"거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {round(threshold * 100):g}%는 공식 수치가 아니라 "
-            "안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
+    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 {NEW_BUILDING_YEARS}년 이내 신축의 ㎡당 가격이 같은 동 비슷한 "
+            f"면적·연식 거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {NEW_BUILDING_YEARS}년과 "
+            f"{round(threshold * 100):g}%는 공식 수치가 아니라 안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
             "(찾기쉬운 생활법령정보 백문백답 \"전세사기피해의 유형\")")
 
 
@@ -153,7 +154,8 @@ def price_flags(
         if est.reason_code == NO_BUILDING_TRADES:
             flags.append(_flag(
                 NO_BUILDING_TRADES, LEVEL_CAUTION, 0, 1,
-                f"국토교통부 {label} 매매 실거래가 (같은 건물 거래 건수, 준공 3년 이내)",
+                f"국토교통부 {label} 매매 실거래가 (같은 건물 거래 건수, 준공 {NEW_BUILDING_YEARS}년 이내. "
+                f"{NEW_BUILDING_YEARS}년은 팀 기준)",
             ))
         if INFLATION_WARNING in est.warnings and est.price_per_m2 and est.dong_reference_price_per_m2:
             flags.append(_flag(
