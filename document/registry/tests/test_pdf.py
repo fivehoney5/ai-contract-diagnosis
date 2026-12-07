@@ -122,6 +122,32 @@ class RiskyPdfTest(unittest.TestCase):
         self.assertEqual(codes["LEASE_RIGHT_REGISTERED"], ("위험", 1))
         self.assertIn("LAND_RIGHT_CHECK_NEEDED", codes)  # 집합건물인데 표제부(대지권) 없음
 
+    def test_viewing_watermark_keeps_rows(self):
+        """열람용 PDF의 큰 "열 람 용" 글자를 지나는 표 테두리를 취소선으로 보면, 테두리가 지워져 위아래 행이
+        합쳐지거나(순위번호 "45") 구 제목·머리글과 합쳐져 통째로 빠진다 (2026-12-07 실제 열람용 등기부에서 확인)."""
+        eul = [
+            ("title", "【 을 구 】 ( 소유권 이외의 권리에 관한 사항 )"),
+            ("table", GAP_HEADERS, GAP_WIDTHS, [
+                (["1", "근저당권설정", "2021년2월2일", "설정계약", "채권최고액 금240,000,000원\n근저당권자 가상은행"], False),
+                (["2", "근저당권설정", "2023년3월3일", "설정계약", "채권최고액 금120,000,000원\n근저당권자 가상은행"], False),
+            ]),
+        ]
+        gap = [
+            ("title", "【 갑 구 】 ( 소유권에 관한 사항 )"),
+            ("table", GAP_HEADERS, GAP_WIDTHS, [
+                (["1", "소유권보존", "2015년1월1일", "", "소유자 주식회사가상건설"], False),
+                (["2", "가압류", "2025년5월5일", "가압류결정", "채권자 이가상"], False),
+            ]),
+        ]
+        for row in (0, 1, 2):  # 머리글 아래, 1번 아래(1·2번 사이), 2번 아래
+            with self.subTest(watermark_row=row):
+                r = analyze_registry(make_pdf([gap, eul], watermark_row=row), today=TODAY)
+                ranks = [(e["section"], e["rank"]) for e in r["detail"]["entries"]]
+                self.assertEqual(ranks, [("gap", "1"), ("gap", "2"), ("eul", "1"), ("eul", "2")])
+                self.assertEqual(r["senior_amount_used"], 360_000_000)
+                self.assertTrue(all(e["status"] == "active" for e in r["detail"]["entries"]))
+                self.assertIn("OWNERSHIP_RESTRICTED", {f["code"] for f in r["flags"]})
+
 
 @unittest.skipUnless(HAVE_LIBS, "pdfplumber·reportlab 없음")
 class FailureTest(unittest.TestCase):
