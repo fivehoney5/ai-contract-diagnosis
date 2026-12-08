@@ -466,6 +466,16 @@ function termNo(no: number | string | null | undefined): number | null {
   return Number.isNaN(n) ? null : n
 }
 
+/**
+ * <li value>로 넘길 원본 번호. 목록 표시는 terms__no로 하지만, <ol>이 1, 2, 3으로 다시 세지 않게
+ * 정수 번호일 때만 value를 준다. "(2)"·"-" 같은 번호는 정수가 아니라 넘기지 않는다.
+ */
+function listValue(no: number | string | null | undefined): number | undefined {
+  if (typeof no === 'number') return Number.isInteger(no) ? no : undefined
+  if (typeof no === 'string' && /^\d+$/.test(no.trim())) return Number.parseInt(no, 10)
+  return undefined
+}
+
 /** 직접 쓴 특약 번호. 숫자면 "1.", "(2)"·"-" 같은 문자열은 그대로, 없으면 순서대로 붙인다. */
 function customNo(no: number | string | null | undefined, index: number): string {
   if (typeof no === 'number' && Number.isFinite(no)) return `${no}.`
@@ -513,7 +523,7 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
                   // 내용은 아래 「원본에서 확인할 항목」에 한 번만 보여 준다 (docs/analysis-result.md 팀 합의).
                   const isCheckItem = n !== null && checkNos.has(n)
                   return (
-                    <li key={`${t.no ?? 'x'}-${i}`}>
+                    <li key={`${t.no ?? 'x'}-${i}`} value={n ?? undefined}>
                       <p className="doc-text">
                         {n !== null && <span className="terms__no">{CIRCLED[n - 1] ?? `${n}.`}</span>}
                         {stripCircled(t.text)}
@@ -564,7 +574,7 @@ function TermsBody({ terms }: { terms: SpecialTerms }) {
               // 서버는 번호를 text에서 빼고 no에만 둔다 (PR #33). 목록 번호 대신 no를 그대로 붙여 원본 번호를 지킨다
               <ol className="terms__list terms__list--base">
                 {custom.map((t, i) => (
-                  <li key={`${t.no ?? 'x'}-${i}`}>
+                  <li key={`${t.no ?? 'x'}-${i}`} value={listValue(t.no)}>
                     <p className="doc-text">
                       <span className="terms__no">{customNo(t.no, i)}</span>
                       {t.text}
