@@ -19,6 +19,7 @@ from document.price.analysis_result import (  # noqa: E402
     PARSE_FAILED,
     analyze_price,
     make_address_key,
+    price_flags,
 )
 from document.price.building_register import BuildingInfo  # noqa: E402
 from document.price.rtms_client import RTMSApiError, Trade, fetch_recent_trades  # noqa: E402
@@ -257,6 +258,48 @@ class OtherTests(unittest.TestCase):
     def test_deposit_must_be_positive(self):
         with self.assertRaises(ValueError):
             run(OK_TRADES, deposit=0)
+
+
+
+class ViolationCheckByTypeTests(unittest.TestCase):
+    """위반건축물 확인 안내는 HUG 보증 조건대로 아파트가 아닐 때만 붙는다 (시연 시나리오 6은 아파트)."""
+
+    CODE = "VIOLATION_BUILDING_CHECK_NEEDED"
+
+    def codes(self, flags):
+        return [f["code"] for f in flags]
+
+    def test_apartment_has_no_violation_check(self):
+        for t in ("아파트", "apt"):
+            self.assertNotIn(self.CODE, self.codes(price_flags(None, t)))
+
+    def test_other_types_keep_violation_check(self):
+        for t in ("오피스텔", "연립다세대"):
+            self.assertIn(self.CODE, self.codes(price_flags(None, t)))
+
+    def test_apartment_failure_path_has_no_violation_check(self):
+        def down(*a, **kw):
+            raise RTMSApiError("아파트 202611 거래 조회 실패: 10초 안에 응답이 없었습니다")
+
+        r = run(fetcher=down, property_type="아파트")
+        self.assertNotIn(self.CODE, self.codes(r["flags"]))
+
+    def building(self, etc_purpose, unit_purpose=""):
+        def f(bjdong_cd, jibun, **kw):
+            return BuildingInfo(bjdong_cd[:5], bjdong_cd[5:], jibun, True, build_year=2016,
+                                main_purpose="공동주택", etc_purpose=etc_purpose, unit_purpose=unit_purpose)
+        return f
+
+    def test_apartment_chosen_but_register_says_rowhouse_keeps_check(self):
+        # 연립·다세대인데 사용자가 아파트를 고른 경우 (PR #124 리뷰): 대장 용도가 분명하면 안내를 남긴다
+        for etc, unit in (("다세대주택", ""), ("아파트", "다세대주택"), ("연립주택", "")):
+            r = run(OK_TRADES, property_type="아파트", building_fetcher=self.building(etc, unit))
+            self.assertIn(self.CODE, self.codes(r["flags"]), (etc, unit))
+
+    def test_apartment_register_apartment_or_unknown_has_no_check(self):
+        for etc, unit in (("아파트", "아파트"), ("아파트", ""), ("", "")):
+            r = run(OK_TRADES, property_type="아파트", building_fetcher=self.building(etc, unit))
+            self.assertNotIn(self.CODE, self.codes(r["flags"]), (etc, unit))
 
 
 if __name__ == "__main__":
