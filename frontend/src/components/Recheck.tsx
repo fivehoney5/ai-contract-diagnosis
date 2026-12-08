@@ -202,7 +202,7 @@ export function RecheckForm({ baseId }: { baseId: string }) {
             onChange={setRegistry}
           />
           <DropZone
-            label="임대차계약서 (선택)"
+            label="임대차계약서 (전세·월세 계약서, 선택)"
             description="특약도 다시 보려면 함께 올려 주세요. 없으면 특약은 처음 분석 결과를 보세요"
             files={contract}
             onChange={setContract}
