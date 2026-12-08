@@ -97,7 +97,7 @@ API 오류도 예외 대신 `data_status_item`의 실패 코드로 돌려줍니�
 | `API_UNAVAILABLE` | 연결 실패, 서버 오류, 인증키 오류, `.env`에 키 없음 | 없음 (`detail`은 `null`) |
 | `PARSE_FAILED` | API 응답이 XML이 아니라 읽지 못함 | 없음 (`detail`은 `null`) |
 
-`API_UNAVAILABLE`·`PARSE_FAILED`이면 `reason`에는 사용자용 문장만 넣습니다("실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요." / "실거래가 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."). `API 오류 [04] HTTP_ERROR` 같은 원문은 `reason_detail`과 로그(`logging` 경고)에만 남깁니다.
+`API_UNAVAILABLE`·`PARSE_FAILED`이면 `reason`에는 사용자용 문장만 넣습니다("실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요." / "실거래가 정보를 받지 못했어요. 잠시 후 다시 시도해 주세요."). `API 오류 [04] HTTP_ERROR` 같은 원문은 로그(`logging` 경고)와 `analyze_price` 결과의 `reason_detail`에만 남깁니다. `reason_detail`은 분석 결과(document/risk)로 넘기지 않아 API 응답·저장 이력에는 나오지 않습니다.
 
 세부 코드 뜻:
 

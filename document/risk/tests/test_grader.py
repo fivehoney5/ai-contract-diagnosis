@@ -323,6 +323,21 @@ class PartsTest(unittest.TestCase):
         self.assertNotIn("JUSO_API_KEY", str(r))
         self.assertEqual(r["price_card"]["senior_amount_used"], 0)
 
+    def test_price_api_failure_detail_not_in_result(self):
+        status = {"status": "failed", "reason_code": "API_UNAVAILABLE",
+                  "reason": "실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
+                  "reason_detail": "API 오류 [04] HTTP_ERROR / HTTP 에러",
+                  "data_source": None, "data_saved_at": None}
+        price = price_part(price=None, status=status)
+        before = copy.deepcopy(price)
+        r = full(price=price)
+        item = next(i for i in r["data_status"]["items"] if i["part"] == "price")
+        self.assertEqual((item["reason_code"], item["reason"]), ("API_UNAVAILABLE", status["reason"]))
+        # 시세 원문 오류도 API 응답·저장 이력에 남기지 않는다 (서버 로그에만)
+        self.assertNotIn("reason_detail", item)
+        self.assertNotIn("HTTP_ERROR", str(r))
+        self.assertEqual(price, before)  # 입력은 건드리지 않음
+
     def test_price_senior_kept_over_registry(self):
         r = full(price=price_part(senior=10_000_000), registry=registry_part(senior=24_000_000))
         self.assertEqual(r["price_card"]["senior_amount_used"], 10_000_000)
