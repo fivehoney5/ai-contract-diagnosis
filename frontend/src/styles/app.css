@@ -2007,3 +2007,33 @@ a.btn {
   color: inherit;
   text-decoration: underline;
 }
+
+/* 용어 쉬운 풀이: 버튼을 누르면 아래 줄에 한 줄 풀이가 열린다 (glossary.ts) */
+.term__word {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+.term__toggle {
+  margin-left: 0.25em;
+  width: 1.25em;
+  height: 1.25em;
+  border-radius: 50%;
+  border: 1px solid var(--ink-3);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: 0.75em;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: 0.1em;
+}
+.term__toggle[aria-expanded='true'] {
+  color: var(--ink);
+  border-color: var(--ink-2);
+}
+.term__note {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--ink-2);
+}

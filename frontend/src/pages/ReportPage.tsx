@@ -4,6 +4,7 @@ import { ApiError, getAnalysis } from '../api'
 import { ClauseReviewView } from '../components/ClauseReviewView'
 import { FlagView } from '../components/FlagView'
 import { GradeSeal } from '../components/GradeSeal'
+import { Term } from '../components/Term'
 import { RecheckForm, RecheckResult } from '../components/Recheck'
 import { formatDate, formatDateTime, formatKRW, formatPercent, toneOfLevel, type Tone } from '../utils/format'
 import { PART_LABEL, REASON_LABEL, TERMS_WARNING_LABEL, flagText } from '../utils/labels'
@@ -14,7 +15,7 @@ const SUMMARY: Record<Grade, string> = {
   위험: '이대로 계약하면 보증금을 잃을 수 있어요. 아래 위험 신호가 해결되기 전에는 계약을 다시 생각해 보세요.',
   주의: '확인하고 고쳐야 할 부분이 있어요. 아래 할 일을 마친 뒤 계약하세요.',
   안전: '큰 위험 신호는 찾지 못했어요. 그래도 「직접 확인할 것」은 빠뜨리지 말고 챙기세요.',
-  판단보류: '판단에 필요한 정보가 모자라 등급을 정하지 못했어요. 아래 빠진 부분을 채워 다시 분석해 주세요.',
+  판단보류: '판단에 필요한 정보가 모자라 등급을 정하지 못했어요. 안전하다는 뜻이 아니에요. 아래 빠진 부분을 채워 다시 분석해 주세요.',
 }
 
 // 전세가율·선순위 부담률 판정 구간 (12/2 논의: 70%·80% 유지, document/risk/config.py와 같은 값).
@@ -146,7 +147,9 @@ function Report({ record }: { record: AnalysisRecord }) {
             </div>
             {displayedArea != null && (
               <div>
-                <dt>{input.area_m2 != null ? '입력 전용면적' : '전용면적'}</dt>
+                <dt>
+                  <Term term="전용면적">{input.area_m2 != null ? '입력 전용면적' : '전용면적'}</Term>
+                </dt>
                 <dd>{displayedArea}㎡</dd>
               </div>
             )}
@@ -267,17 +270,23 @@ function Report({ record }: { record: AnalysisRecord }) {
               <>
                 <dl className="figures">
                   <div>
-                    <dt>추정 시세</dt>
+                    <dt>
+                      <Term term="추정 시세" />
+                    </dt>
                     <dd>{formatKRW(card.estimated_price)}</dd>
                   </div>
                   <div>
-                    <dt>전세가율 (보증금 ÷ 시세)</dt>
+                    <dt>
+                      <Term term="전세가율">전세가율 (보증금 ÷ 시세)</Term>
+                    </dt>
                     {/* 판단보류(주소 불일치 등)면 값을 믿을 수 없어 칠하지 않는다. 전세가율은 선순위를 쓰지 않아 다른 세대 보증금과는 무관 */}
                     <RatioValue value={card.jeonse_ratio} tone={ratioTone(r.flags, 'JEONSE_RATIO_HIGH', card.jeonse_ratio, hold)} />
                     <dd className="figures__basis">{RATIO_JUDGEMENT}</dd>
                   </div>
                   <div className="is-key">
-                    <dt>선순위 부담률 ((선순위 + 보증금) ÷ 시세)</dt>
+                    <dt>
+                      <Term term="선순위 부담률">선순위 부담률 ((선순위 + 보증금) ÷ 시세)</Term>
+                    </dt>
                     {/* 판단보류이거나, 등급과 상관없이 다른 세대 보증금을 몰라 선순위가 불완전하면 칠하지 않는다 */}
                     <RatioValue
                       value={card.senior_burden_ratio}
@@ -297,7 +306,13 @@ function Report({ record }: { record: AnalysisRecord }) {
                 <p className="side-note">
                   {card.method_label ?? '시세 산정'}
                   {card.sample_count ? `, 거래 ${card.sample_count}건` : ''}
-                  {card.confidence ? `, 신뢰도 ${card.confidence}` : ''}
+                  {card.confidence && (
+                    <>
+                      {/* 풀이가 열리면 다음 줄로 넘어가므로, 값(높음·낮음)까지 용어 쪽에 붙여 문장이 끊기지 않게 한다 */}
+                      , <Term term="신뢰도">신뢰도 {card.confidence}</Term>
+
+                    </>
+                  )}
                   {card.trade_period ? ` (${formatDate(card.trade_period.from)}–${formatDate(card.trade_period.to)})` : ''}
                 </p>
               </>
@@ -314,7 +329,9 @@ function Report({ record }: { record: AnalysisRecord }) {
           </section>
 
           <section className="side-block">
-            <h2>선순위 권리</h2>
+            <h2>
+              <Term term="선순위">선순위 권리</Term>
+            </h2>
             {reg ? (
               <>
                 <dl className="figures">
@@ -331,6 +348,14 @@ function Report({ record }: { record: AnalysisRecord }) {
                   )}
                 </dl>
                 <p className="side-note">{reg.summary_label}</p>
+                {/* summary_label은 서버 문자열이라 안을 쪼개지 않고, 건수가 있는 용어만 아래 줄에 풀이 버튼을 단다 */}
+                {(reg.senior_counts.mortgage > 0 || reg.senior_counts.jeonse_right > 0) && (
+                  <p className="side-note">
+                    {reg.senior_counts.mortgage > 0 && <Term term="근저당" />}
+                    {reg.senior_counts.mortgage > 0 && reg.senior_counts.jeonse_right > 0 && ' · '}
+                    {reg.senior_counts.jeonse_right > 0 && <Term term="전세권" />}
+                  </p>
+                )}
                 {reg.senior_amount_missing_count > 0 && (
                   <p className="field__warn">금액을 읽지 못한 등기 {reg.senior_amount_missing_count}건이 있어요.</p>
                 )}

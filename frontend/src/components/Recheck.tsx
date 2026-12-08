@@ -95,7 +95,7 @@ function RecheckReminder({ baseId }: { baseId: string }) {
 
   return (
     <form className="recheck__form" onSubmit={downloadReminder}>
-      <h3>잔금 전 재확인 알림</h3>
+      <h3>잔금(남은 보증금) 보내기 전 재확인 알림</h3>
       <label>
         잔금 예정 일시 (한국 시간)
         <input
@@ -182,7 +182,7 @@ export function RecheckForm({ baseId }: { baseId: string }) {
     <section className="report__section recheck" aria-labelledby="recheck">
       <h2 id="recheck">등기부 다시 확인하기</h2>
       <p className="section-lede">
-        잔금 치르기 직전에 등기부를 새로 떼어 올리면 처음 분석과 비교해, 그 사이 근저당·가압류가 새로 생겼거나 선순위가
+        잔금(남은 보증금)을 보내기 직전에 등기부를 새로 떼어 올리면 처음 분석과 비교해, 그 사이 근저당·가압류가 새로 생겼거나 선순위가
         늘었는지 알려 드려요. 주소·보증금은 처음 입력한 값을 그대로 써요.
       </p>
       <RecheckReminder key={baseId} baseId={baseId} />
@@ -202,7 +202,7 @@ export function RecheckForm({ baseId }: { baseId: string }) {
             onChange={setRegistry}
           />
           <DropZone
-            label="임대차계약서 (선택)"
+            label="임대차계약서 (전세·월세 계약서, 선택)"
             description="특약도 다시 보려면 함께 올려 주세요. 없으면 특약은 처음 분석 결과를 보세요"
             files={contract}
             onChange={setContract}
