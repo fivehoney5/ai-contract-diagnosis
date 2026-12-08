@@ -22,7 +22,7 @@ export const FLAG_TEXT: Record<string, FlagText> = {
     unit: 'ratio',
   },
   SENIOR_BURDEN_HIGH: {
-    title: '먼저 갚을 빚과 내 보증금을 합치면 집값에 가까워요 (선순위 부담률)',
+    title: '나보다 먼저 받아 갈 돈과 내 보증금을 합치면 집값에 가까워요 (선순위 부담률)',
     reason: '집이 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요.',
     action: '근저당 말소나 보증금 조정을 요구하세요.',
     unit: 'ratio',
@@ -69,7 +69,7 @@ export const FLAG_TEXT: Record<string, FlagText> = {
     unit: 'count',
   },
   SENIOR_AMOUNT_UNREADABLE: {
-    title: '먼저 갚을 빚 중 금액을 읽지 못한 것이 있어요',
+    title: '나보다 먼저 받아 갈 돈 중 금액을 읽지 못한 기록이 있어요',
     reason: '금액을 읽지 못해, 실제 빚이 계산보다 많을 수 있어요.',
     action: '등기부 을구의 채권최고액을 직접 확인해 주세요.',
     unit: 'count',
