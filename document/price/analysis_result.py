@@ -147,7 +147,11 @@ def price_flags(
     *,
     inflation_threshold: float = INFLATION_THRESHOLD,
 ) -> list[dict]:
-    """시세·건물에서 나온 신호 목록. 위반건축물 확인 안내는 항상 들어간다."""
+    """시세·건물에서 나온 신호 목록.
+
+    위반건축물 확인 안내는 아파트가 아닐 때만 넣는다. 안내 문장의 근거인 HUG 전세보증 조건이
+    위반건축물 거절에서 아파트를 빼기 때문 (messages.py VIOLATION_BUILDING_CHECK_NEEDED).
+    """
     label = type_label(property_type)
     flags: list[dict] = []
     if est is not None:
@@ -174,7 +178,7 @@ def price_flags(
     checks = est.checks_needed if est is not None else [CHECK_VIOLATION]
     if CHECK_UNIT_PURPOSE in checks:
         flags.append(_flag(CHECK_UNIT_PURPOSE, LEVEL_CHECK, None, None, unit_purpose_source(est)))
-    if CHECK_VIOLATION in checks:
+    if CHECK_VIOLATION in checks and normalize_type(property_type) != "apt":
         flags.append(_flag(CHECK_VIOLATION, LEVEL_CHECK, None, None, VIOLATION_SOURCE))
     return flags
 
