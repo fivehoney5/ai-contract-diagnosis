@@ -284,6 +284,23 @@ class ViolationCheckByTypeTests(unittest.TestCase):
         r = run(fetcher=down, property_type="아파트")
         self.assertNotIn(self.CODE, self.codes(r["flags"]))
 
+    def building(self, etc_purpose, unit_purpose=""):
+        def f(bjdong_cd, jibun, **kw):
+            return BuildingInfo(bjdong_cd[:5], bjdong_cd[5:], jibun, True, build_year=2016,
+                                main_purpose="공동주택", etc_purpose=etc_purpose, unit_purpose=unit_purpose)
+        return f
+
+    def test_apartment_chosen_but_register_says_rowhouse_keeps_check(self):
+        # 연립·다세대인데 사용자가 아파트를 고른 경우 (PR #124 리뷰): 대장 용도가 분명하면 안내를 남긴다
+        for etc, unit in (("다세대주택", ""), ("아파트", "다세대주택"), ("연립주택", "")):
+            r = run(OK_TRADES, property_type="아파트", building_fetcher=self.building(etc, unit))
+            self.assertIn(self.CODE, self.codes(r["flags"]), (etc, unit))
+
+    def test_apartment_register_apartment_or_unknown_has_no_check(self):
+        for etc, unit in (("아파트", "아파트"), ("아파트", ""), ("", "")):
+            r = run(OK_TRADES, property_type="아파트", building_fetcher=self.building(etc, unit))
+            self.assertNotIn(self.CODE, self.codes(r["flags"]), (etc, unit))
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

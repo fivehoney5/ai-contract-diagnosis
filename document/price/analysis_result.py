@@ -141,6 +141,21 @@ def _flag(code, level, value, threshold, source) -> dict:
     return {"code": code, "level": level, "value": value, "threshold": threshold, "source": source}
 
 
+# 건축물대장 용도에 이 말이 있고 "아파트"가 없으면 아파트가 아닌 주택으로 본다
+NON_APARTMENT_HOUSING_WORDS = ("다세대", "연립", "다가구", "단독주택", "오피스텔")
+
+
+def _register_says_not_apartment(est: PriceEstimate | None) -> bool:
+    """건축물대장 용도(호실 용도가 있으면 그것, 없으면 기타용도)가 분명히 아파트가 아닌 주택이면 True. 모르면 False."""
+    info = est.building_info if est is not None else None
+    if info is None or not info.found:
+        return False
+    text = info.unit_purpose or info.etc_purpose
+    if not text or "아파트" in text:
+        return False
+    return any(w in text for w in NON_APARTMENT_HOUSING_WORDS)
+
+
 def price_flags(
     est: PriceEstimate | None,
     property_type: str,
@@ -151,6 +166,8 @@ def price_flags(
 
     위반건축물 확인 안내는 아파트가 아닐 때만 넣는다. 안내 문장의 근거인 HUG 전세보증 조건이
     위반건축물 거절에서 아파트를 빼기 때문 (messages.py VIOLATION_BUILDING_CHECK_NEEDED).
+    사용자가 아파트를 골랐어도 건축물대장 용도가 분명히 다세대·연립 같은 주택이면 넣는다.
+    대장을 모르면 고른 유형을 따른다.
     """
     label = type_label(property_type)
     flags: list[dict] = []
@@ -178,7 +195,7 @@ def price_flags(
     checks = est.checks_needed if est is not None else [CHECK_VIOLATION]
     if CHECK_UNIT_PURPOSE in checks:
         flags.append(_flag(CHECK_UNIT_PURPOSE, LEVEL_CHECK, None, None, unit_purpose_source(est)))
-    if CHECK_VIOLATION in checks and normalize_type(property_type) != "apt":
+    if CHECK_VIOLATION in checks and (normalize_type(property_type) != "apt" or _register_says_not_apartment(est)):
         flags.append(_flag(CHECK_VIOLATION, LEVEL_CHECK, None, None, VIOLATION_SOURCE))
     return flags
 
