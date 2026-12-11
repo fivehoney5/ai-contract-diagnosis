@@ -49,10 +49,7 @@ def resolve_evidence(summaries):
             title = f"{record['law_name']} {record['article']}"
         elif record.get("source_type") == "qna" and record.get("question"):
             title = record["question"]
-        elif record.get("title") and (
-            record.get("source_type") in ("template", "incident", "guide")
-            or record_id == "guide:hug:trust-consent"
-        ):
+        elif record.get("title") and record.get("source_type") in ("template", "incident", "guide"):
             title = record["title"]
         else:
             continue

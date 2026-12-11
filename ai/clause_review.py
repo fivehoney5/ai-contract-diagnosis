@@ -176,17 +176,29 @@ def _security_review(clauses, retrieve):
 
 
 # Narrow patterns for explicit terms. Silence alone never implies a refusal.
+# Match the whole predicate, not the prefix of 않는다면, 없다는 or 한다고.
+ASSERTION_END = r"(?!면|는|고|거나|더라도|며|지라도)"
+AFTER_BALANCE = r"잔금(?:지급|납부)?(?:일)?(?:후|이후)(?:에도|에|도)?"
+MAINTAIN = r"(?:그대로)?유지(?:하며|한다|하기로한다)"
+
+
+KEEP = re.compile(
+    rf"(?:{AFTER_BALANCE}{MAINTAIN}"
+    r"|말소(?:하거나(?:감액|이전)할|할)의무(?:를지지(?:아니한다|않는다)|가없다)"
+    r"|말소(?:를)?하지(?:않기로한다|않는다|아니한다)|말소조건없이계약한다)"
+    + ASSERTION_END
+)
 MORTGAGE = re.compile(r"근저당(?:권)?")
 TRUST = re.compile(r"신탁등기")
-KEEP = re.compile(
-    r"잔금(?:지급|납부)?(?:일)?(?:후|이후)(?:에도|에|도)?(?:그대로)?유지(?:하며|한다|하기로한다)(?!는|고)"
-    r"|말소(?:하거나(?:감액|이전)할|할)의무(?:를지지(?:아니한다|않는다)|가없다)"
-    r"|말소(?:를)?하지(?:않기로한다|않는다|아니한다)|말소조건없이계약한다"
+TIME_FIRST = re.compile(
+    rf"{AFTER_BALANCE}(?:기존)?(?P<right>{MORTGAGE.pattern}|{TRUST.pattern})"
+    rf"(?:을|를|은|는)?{MAINTAIN}{ASSERTION_END}"
 )
 NO_HELP = re.compile(
-    r"(?:전세보증금반환보증|전세보증보험|보증보험)가입[^.!?]{0,40}?"
+    r"(?:전세보증금반환보증|전세보증보험|보증보험)가입[^.!?。]{0,40}?"
     r"(?:협조(?:를)?(?:임대인에게)?(?:요구|요청)하지(?:않기로한다|않는다|아니한다)"
-    r"|협조하지(?:않는다|않기로한다|아니한다)|협조할의무가없다)(?!는|고)"
+    r"|협조하지(?:않는다|않기로한다|아니한다)|협조할의무가없다)"
+    + ASSERTION_END
 )
 
 
@@ -197,6 +209,8 @@ def _keeps_right(text, right):
             continue
         match = right.search(sentence)
         if match and KEEP.search(sentence, match.end()):
+            return True
+        if any(right.fullmatch(m["right"]) for m in TIME_FIRST.finditer(sentence)):
             return True
     return False
 

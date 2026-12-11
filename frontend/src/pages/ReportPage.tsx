@@ -448,8 +448,8 @@ function SpecialTermsSection({
         <TermsBody terms={terms} />
       )}
       {/* 담보권 제한 특약 검토: 서버가 붙였을 때만 (PR #29 이후 새 분석) */}
-      {terms && reviews.map(review => (
-        <ClauseReviewView key={review.description} review={review} />
+      {terms && reviews.map((review, index) => (
+        <ClauseReviewView key={index} review={review} />
       ))}
     </section>
   )

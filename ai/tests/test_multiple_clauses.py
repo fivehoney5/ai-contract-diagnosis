@@ -39,6 +39,13 @@ class MultipleReviews(unittest.TestCase):
 
     def test_positive_conditional_and_negated_terms(self):
         for text in (
+            "임대인이 잔금 전까지 근저당권을 말소하지 않는다면 계약은 해제되고 보증금을 즉시 반환한다.",
+            "임대인이 보증보험 가입에 협조하지 않는다면 임차인은 계약을 해제할 수 있다.",
+            "임대인은 근저당권을 말소할 의무가 없다는 주장을 할 수 없다.",
+            "임대인이 신탁등기를 잔금 후에도 유지한다면 계약을 해제할 수 있다.",
+            "잔금 후에도 근저당권을 유지한다고 주장할 수 없다.",
+            "임대인은 근저당권을 말소하지 않는다고 할 수 없다.",
+            "임대인은 보증보험 가입에 협조할 의무가 없다는 주장을 하지 않는다.",
             "임대인은 근저당권을 잔금일까지 말소한다.",
             "근저당을 말소하지 않으면 계약을 해제한다.",
             "임대인은 전세보증보험 가입에 협조한다.",
@@ -49,6 +56,17 @@ class MultipleReviews(unittest.TestCase):
         ):
             with self.subTest(text=text):
                 self.assertIsNone(review_extracted_clauses(terms(text))[0]["suggestion"])
+
+    def test_explicit_refusal_with_time_before_right(self):
+        for text, label in (
+            ("잔금 후에도 근저당권을 유지한다.", "근저당"),
+            ("잔금 지급 이후에도 신탁등기를 그대로 유지한다.", "신탁"),
+            ("임대인은 근저당권을 말소할 의무가 없다.", "근저당"),
+            ("임대인은 보증보험 가입에 협조하지 않는다.", "반환보증"),
+        ):
+            with self.subTest(text=text):
+                review, = review_extracted_clauses(terms(text))
+                self.assertIn(label, review["suggestion"]["label"])
 
     def test_low_confidence_blocks_all(self):
         sample = dict(terms(DELAY, MORTGAGE, WAIVER), warnings=["LOW_OCR_CONFIDENCE"])
