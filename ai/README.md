@@ -55,3 +55,5 @@ Get-Content -Raw -Encoding UTF8 docs/examples/analysis-result-failed.json | pyth
 `HIDDEN_SENIOR_CLAIM_CHECK_NEEDED`에는 전입세대와 보증금 금액의 확인 방법을 구분해 안내합니다. 보증금 금액 안내의 출처는 수집한 주택임대차보호법·시행령 레코드에서 찾습니다.
 
 읽을 수 있는 특약에 새 임차인 입주·계약을 기다리거나 반환을 미루는 표현이 있으면 원본 확인을 안내하고 백문백답 근거를 붙입니다. 같은 계약서에 담보권 제한 문구가 있어도 반환 조건 확인을 우선 안내합니다. 두 기능은 검토한 레코드 ID로 공개 자료를 찾으며, 링크나 레코드가 없으면 기본 안내를 표시합니다.
+
+[질문 표현별 검색 비교와 답변 검토 방법](eval/retrieval-variants.md)
