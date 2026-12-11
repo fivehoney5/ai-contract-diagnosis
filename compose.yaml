@@ -1,11 +1,18 @@
 services:
   api:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/api.Dockerfile
     environment:
       DATABASE_PATH: /app/backend/var/analyses.db
       PUBLIC_API_CACHE_PATH: /app/backend/var/public_api_cache.sqlite
+      PUBLIC_API_CACHE: ${PUBLIC_API_CACHE:-on}
+      EXTERNAL_API_TIMEOUT: ${EXTERNAL_API_TIMEOUT:-10}
+      SESSION_DAYS: ${SESSION_DAYS:-7}
+      RAG_SEARCH_MODE: ${RAG_SEARCH_MODE:-bm25}
+      GEMINI_TIMEOUT: ${GEMINI_TIMEOUT:-5}
+      LAW_API_OC: ${LAW_API_OC:-}
       PUBLIC_DATA_API_KEY: ${PUBLIC_DATA_API_KEY:-}
       JUSO_API_KEY: ${JUSO_API_KEY:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
@@ -26,6 +33,7 @@ services:
       timeout: 5s
       retries: 6
   web:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: deploy/web.Dockerfile
