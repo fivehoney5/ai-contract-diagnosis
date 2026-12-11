@@ -92,7 +92,19 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         if code in seen:
             continue
         seen.add(code)
-        if code == "SENIOR_BURDEN_HIGH":
+        if code == "JEONSE_RATIO_HIGH":
+            evidence = evidence_for("jeonse_ratio", retrieve) if retrieve is not None else []
+            evidence = evidence or resolve_evidence({
+                "incident:hug:underwater-lease": "HUG는 계약 종료 후 보증금을 돌려받지 못한 사례를 소개해요.",
+            })
+            if evidence:
+                cards.append({
+                    "code": code, "level": flag["level"], "title": "전세가율 확인",
+                    "description": "전세가율은 보증금을 추정 시세로 나눈 값이에요. 아래 HUG 사례는 위험을 설명하는 참고 자료예요. 등급은 서비스 기준으로 정해요.",
+                    "actions": ["주변 실거래가와 보증금을 비교하고 등기부에서 앞선 권리도 확인하세요."],
+                    "evidence": evidence,
+                })
+        elif code == "SENIOR_BURDEN_HIGH":
             card = build_senior_burden_card(flag, analysis.get("price_card") or {})
             if retrieve is not None:
                 card["evidence"] = evidence_for("senior_burden", retrieve)

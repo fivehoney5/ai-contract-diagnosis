@@ -23,3 +23,16 @@ class TopicSources(unittest.TestCase):
                 for citation in citations:
                     self.assertEqual(citation["url"], allowed[citation["id"]].url)
                     self.assertTrue(citation["summary"].strip())
+
+    def test_jeonse_case_is_context_only(self):
+        from ai.report_cards import enrich_analysis_result
+
+        flag = {"code": "JEONSE_RATIO_HIGH", "level": "주의"}
+        analysis = {"analysis_id": "sample", "grade": "주의", "flags": [flag, flag]}
+        for retrieve in (make_retriever(), None, lambda *args, **kwargs: []):
+            result = enrich_analysis_result(analysis, retrieve=retrieve)
+            self.assertEqual(result["grade"], "주의")
+            card, = result["report_cards"]
+            self.assertEqual(card["evidence"][0]["id"], "incident:hug:underwater-lease")
+            self.assertIn("서비스 기준", card["description"])
+            self.assertNotIn("%", card["description"])
