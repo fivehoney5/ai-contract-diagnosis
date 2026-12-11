@@ -36,3 +36,16 @@ class TopicSources(unittest.TestCase):
             self.assertEqual(card["evidence"][0]["id"], "incident:hug:underwater-lease")
             self.assertIn("서비스 기준", card["description"])
             self.assertNotIn("%", card["description"])
+
+    def test_trust_sentence_falls_back_on_missing_conditions_or_guarantees(self):
+        from ai.grounded_draft import apply_grounded_draft
+
+        source = evidence_for("trust", make_retriever())
+        consent = next(e for e in source if e["id"] == "incident:hug:trust-consent")
+        for phrase in ("계약 전에 확인해 주세요.", "신탁회사 동의가 있으면 무조건 안전해요.",
+                       "보증금을 반드시 돌려받아요.", "계약 전에 신탁회사의 동의를 확인해 주세요. 100% 안전해요."):
+            plan = {"evidence_ids": [consent["id"]], "template_id": None, "explanation": phrase}
+            result = apply_grounded_draft(
+                {"evidence": source}, topic="trust", compose=lambda _: plan, primary_summary_base="신탁",
+            )
+            self.assertEqual(result["description"], "신탁 " + consent["summary"])
