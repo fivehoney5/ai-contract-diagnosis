@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { cancelRegistryReminders, getRegistryReminders, recheckAnalysis, scheduleRegistryReminders } from '../api'
-import { checkFiles } from '../utils/files'
+import { prepareFiles } from '../utils/files'
 import type { RecheckComparison } from '../types/analysis'
 import { DropZone } from './DropZone'
 import { ProgressSteps } from './ProgressSteps'
@@ -159,8 +159,6 @@ export function RecheckForm({ baseId }: { baseId: string }) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (registry.length === 0) return setError('새로 뗀 등기부를 올려 주세요.')
-    const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
-    if (fileError) return setError(fileError)
 
     setError('')
     setFinished(false)
@@ -168,7 +166,12 @@ export function RecheckForm({ baseId }: { baseId: string }) {
     const controller = new AbortController()
     abortRef.current = controller
     try {
-      const record = await recheckAnalysis(baseId, registry, contract, controller.signal)
+      const record = await recheckAnalysis(
+        baseId,
+        await prepareFiles('등기부등본', registry),
+        await prepareFiles('임대차계약서', contract),
+        controller.signal,
+      )
       setFinished(true)
       window.setTimeout(() => navigate(`/analyses/${record.analysis_id}`, { state: record }), 400)
     } catch (err) {

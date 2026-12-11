@@ -1,0 +1,16 @@
+.git
+**/.env
+**/.env.*
+**/.venv
+**/venv
+**/node_modules
+**/dist
+**/__pycache__
+**/.pytest_cache
+**/*.sqlite*
+**/*.db*
+**/var
+data/raw
+data/local
+work
+outputs

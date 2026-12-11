@@ -1,0 +1,50 @@
+name: Docker demo verification
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/docker-demo.yml'
+      - '.dockerignore'
+      - 'compose.yaml'
+      - 'deploy/**'
+      - 'backend/**'
+      - 'frontend/**'
+      - 'document/**'
+      - 'ai/**'
+      - 'data/knowledge_base/**'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and start demo
+        run: docker compose up --build --wait --wait-timeout 120
+      - name: Read a PNG as the API user without network access
+        run: |
+          test "$(docker compose exec -T api id -u)" != 0
+          docker run --rm --network none "$(docker compose images -q api)" python /app/check_ocr.py
+      - name: Check web, API and account storage
+        run: |
+          url=http://127.0.0.1:8080
+          credentials='{"username":"docker_demo","password":"demo-password"}'
+          curl --fail --silent --show-error "$url/" > /dev/null
+          curl --fail --silent --show-error "$url/api/health" > /dev/null
+          curl --fail --silent --show-error -H 'Content-Type: application/json' \
+            --data "$credentials" "$url/api/auth/signup" > /dev/null
+          web_id=$(docker compose ps -q web)
+          docker compose up --force-recreate --wait --wait-timeout 120 api
+          test "$web_id" = "$(docker compose ps -q web)"
+          curl --fail --silent --show-error --retry 5 --retry-connrefused "$url/api/health" > /dev/null
+          curl --fail --silent --show-error -H 'Content-Type: application/json' \
+            --data "$credentials" "$url/api/auth/login" > /dev/null
+      - name: Show container logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Remove test containers and volume
+        if: always()
+        run: docker compose down --volumes
