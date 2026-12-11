@@ -2,9 +2,9 @@
 import json
 import sys
 
-from .clause_review import review_extracted_clause
+from .clause_review import review_extracted_clauses
 from .grounded_explanation import rank_trust_evidence
-from .grounded_draft import apply_grounded_draft
+from .grounded_draft import TEMPLATE_ID, apply_grounded_draft
 from .public_evidence import OTHER_TENANT_EVIDENCE, resolve_evidence
 from .registry_evidence import (
     load_registry_guides,
@@ -92,7 +92,19 @@ def build_report(analysis, *, registry_guides=None, trust_guides=None, restricti
         if code in seen:
             continue
         seen.add(code)
-        if code == "SENIOR_BURDEN_HIGH":
+        if code == "JEONSE_RATIO_HIGH":
+            evidence = evidence_for("jeonse_ratio", retrieve) if retrieve is not None else []
+            evidence = evidence or resolve_evidence({
+                "incident:hug:underwater-lease": "HUG는 계약 종료 후 보증금을 돌려받지 못한 사례를 소개해요.",
+            })
+            if evidence:
+                cards.append({
+                    "code": code, "level": flag["level"], "title": "전세가율 확인",
+                    "description": "전세가율은 보증금을 추정 시세로 나눈 값이에요. 아래 HUG 사례는 위험을 설명하는 참고 자료예요. 등급은 서비스 기준으로 정해요.",
+                    "actions": ["주변 실거래가와 보증금을 비교하고 등기부에서 앞선 권리도 확인하세요."],
+                    "evidence": evidence,
+                })
+        elif code == "SENIOR_BURDEN_HIGH":
             card = build_senior_burden_card(flag, analysis.get("price_card") or {})
             if retrieve is not None:
                 card["evidence"] = evidence_for("senior_burden", retrieve)
@@ -178,10 +190,12 @@ def enrich_analysis_result(analysis, *, select_explanation=None, retrieve=None, 
     """Add report cards and local clause review before persisting the analysis."""
     result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation, retrieve=retrieve, compose=compose)["report_cards"]}
     if analysis.get("special_terms") is not None:
-        review = review_extracted_clause(analysis["special_terms"], retrieve=retrieve)
-        if review.get("suggestion"):
-            review = apply_grounded_draft(review, topic="security_interest", compose=compose)
-        result["clause_review"] = review
+        reviews = review_extracted_clauses(analysis["special_terms"], retrieve=retrieve)
+        for index, review in enumerate(reviews):
+            if review.get("suggestion") and any(e["id"] == TEMPLATE_ID for e in review["evidence"]):
+                reviews[index] = apply_grounded_draft(review, topic="security_interest", compose=compose)
+        result["clause_review"] = reviews[0]
+        result["clause_reviews"] = reviews
     return result
 
 

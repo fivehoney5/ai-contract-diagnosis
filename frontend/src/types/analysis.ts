@@ -103,7 +103,7 @@ export interface CardEvidence {
 }
 
 /**
- * 담보권 제한·보증금 반환 지연 특약 검토 (ai/clause_review.py). 등급·신호에는 반영하지 않는 안내.
+ * 계약서 특약 검토 (ai/clause_review.py). 등급·신호에는 반영하지 않는 안내.
  * suggest_example: 검토용 예시 문구 제공, example_matched: 확인한 예시 문구와 일치,
  * review_required: 원본 확인 필요, unreadable: 추출 실패 또는 OCR 신뢰도 낮음
  */
@@ -168,6 +168,7 @@ export interface AnalysisResult {
   report_cards?: ReportCard[]
   /** 특약 추출 결과가 있는 새 분석에만 있다. 예전 결과·계약서 미제출이면 없음 */
   clause_review?: ClauseReview
+  clause_reviews?: ClauseReview[]
 }
 
 export interface InputSummary {

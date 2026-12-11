@@ -25,6 +25,9 @@ TOPICS = {
     "ownership_restriction": (("qna", "임대인 국세 체납 주택 압류 보증금 반환", {
         "qna:6443": "임대인의 국세 체납으로 임차주택이 압류된 상황을 다룬 생활법령 문답입니다.",
     }),),
+    "jeonse_ratio": (("incident", "깡통전세 전세가율 주택 시세 보증금 반환", {
+        "incident:hug:underwater-lease": None,
+    }),),
     "senior_burden": (("incident", "선순위 임차보증금 근저당 허위 고지", {
         "incident:hug:senior-claims": None,
     }),),

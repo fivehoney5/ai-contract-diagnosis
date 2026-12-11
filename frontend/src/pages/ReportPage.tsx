@@ -246,7 +246,7 @@ function Report({ record }: { record: AnalysisRecord }) {
             </section>
           )}
 
-          <SpecialTermsSection terms={r.special_terms} contractPages={input.contract_pages} review={r.clause_review} />
+          <SpecialTermsSection terms={r.special_terms} contractPages={input.contract_pages} reviews={r.clause_reviews?.length ? r.clause_reviews : r.clause_review ? [r.clause_review] : []} />
 
           {record.notes.length > 0 && (
             <section className="report__section" aria-labelledby="notes">
@@ -426,11 +426,11 @@ function partReason(i: DataStatusItem): string {
 function SpecialTermsSection({
   terms,
   contractPages,
-  review,
+  reviews,
 }: {
   terms: SpecialTerms | null
   contractPages: number
-  review?: ClauseReview
+  reviews: ClauseReview[]
 }) {
   return (
     <section className="report__section" aria-labelledby="terms">
@@ -448,7 +448,9 @@ function SpecialTermsSection({
         <TermsBody terms={terms} />
       )}
       {/* 담보권 제한 특약 검토: 서버가 붙였을 때만 (PR #29 이후 새 분석) */}
-      {terms && review && <ClauseReviewView review={review} />}
+      {terms && reviews.map((review, index) => (
+        <ClauseReviewView key={index} review={review} />
+      ))}
     </section>
   )
 }
