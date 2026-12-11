@@ -219,7 +219,7 @@ def is_struck(mask, b: Box) -> bool:
 # ---------- 쪽 읽기 ----------
 
 def ocr_page(image, engine):
-    """(그림, 글자 상자 목록). 엔진이 raw를 주면 기울기를 직접 바로잡아 취소선 검사에 같은 그림을 쓴다."""
+    """(그림, 글자 상자 목록). 엔진이 raw를 주면 90도 누운 사진을 세우고 기울기를 직접 바로잡아 취소선 검사에 같은 그림을 쓴다."""
     raw = getattr(engine, "raw", None)
     image = to_rgb(image)
     if raw is None:
@@ -227,10 +227,9 @@ def ocr_page(image, engine):
     import numpy as np
     from PIL import Image
 
-    from ..contract.reader import DESKEW_MIN_DEGREES, estimate_skew
+    from ..contract.reader import DESKEW_MIN_DEGREES, estimate_skew, upright
 
-    image = to_rgb(image)
-    items = raw(np.asarray(image))
+    image, items = upright(image, raw)  # 90도 누운 사진은 먼저 세운다
     angle = estimate_skew(items)
     if abs(angle) >= DESKEW_MIN_DEGREES:
         image = image.rotate(angle, resample=Image.BICUBIC, expand=True, fillcolor="white")

@@ -339,6 +339,60 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(len(_split_box(Box("근저당권설정", 0, 0, 60, 20, 0.99), [55])), 1)
 
 
+
+@unittest.skipUnless(HAVE_PIL, "Pillow·numpy 없음")
+class SidewaysTest(unittest.TestCase):
+    """90도 누운 사진: 글자 상자가 대부분 세로로 길면 왼쪽·오른쪽으로 돌려 읽고 바로 선 쪽을 고른다."""
+
+    @staticmethod
+    def boxes(vertical: bool, score: float, n: int = 10):
+        w, h = (20, 120) if vertical else (120, 20)
+        return [(f"글자{i}", [(0, i * 200), (w, i * 200), (w, i * 200 + h), (0, i * 200 + h)], score) for i in range(n)]
+
+    def make_ocr(self):
+        # 왼쪽 위 검은 점이 오른쪽 위로 가면(시계 방향 90도) 바로 선 그림으로 친다
+        calls = []
+
+        def ocr(arr):
+            calls.append(arr.shape)
+            h, w = arr.shape[:2]
+            if arr[0, w - 1].sum() == 0 and arr[h - 1, 0].sum() != 0 and h < w:
+                return self.boxes(False, 0.95)
+            return self.boxes(True, 0.6)
+
+        return ocr, calls
+
+    def image(self):
+        img = Image.new("RGB", (300, 400), "white")
+        img.putpixel((0, 0), (0, 0, 0))
+        return img
+
+    def test_sideways_photo_is_turned_upright(self):
+        from document.contract.reader import upright
+
+        ocr, calls = self.make_ocr()
+        img, items = upright(self.image(), ocr)
+        self.assertEqual(img.size, (400, 300))
+        self.assertEqual(img.getpixel((399, 0)), (0, 0, 0))
+        self.assertTrue(all(s == 0.95 for _t, _p, s in items))
+        self.assertEqual(len(calls), 3)  # 원래 그림 + 두 방향
+
+    def test_upright_photo_is_read_once(self):
+        from document.contract.reader import is_sideways, upright
+
+        calls = []
+
+        def ocr(arr):
+            calls.append(arr.shape)
+            return self.boxes(False, 0.95) + [("1", [(0, 0), (5, 0), (5, 20), (0, 20)], 0.99)] * 5
+
+        img = self.image()
+        out, _items = upright(img, ocr)
+        self.assertIs(out, img)
+        self.assertEqual(len(calls), 1)
+        self.assertFalse(is_sideways(self.boxes(True, 0.9, n=7)))  # 상자가 너무 적으면 판단하지 않음
+
+
 @unittest.skipUnless(HAVE_OCR and HAVE_PIL and FONT, "rapidocr·onnxruntime·pdfplumber·reportlab 또는 한글 글꼴 없음")
 class RealOcrTest(unittest.TestCase):
     @classmethod
@@ -351,6 +405,9 @@ class RealOcrTest(unittest.TestCase):
         photos = pdf_to_photos(io.BytesIO(pdf), angle=2.0, noise=12, blur=0.8)
         cls.photo = analyze_registry([to_jpeg(p) for p in photos], today=TODAY)
         cls.scan = analyze_registry(images_to_pdf(photos), today=TODAY)
+        # 휴대폰을 옆으로 들고 찍은 사진: 쪽마다 왼쪽·오른쪽으로 번갈아 90도 눕힌다
+        sideways = [p.rotate(90 if i % 2 == 0 else -90, expand=True) for i, p in enumerate(photos)]
+        cls.sideways = analyze_registry([to_jpeg(p) for p in sideways], today=TODAY)
 
     @staticmethod
     def key(r):
@@ -370,6 +427,9 @@ class RealOcrTest(unittest.TestCase):
 
     def test_scanned_pdf_matches_text_layer(self):
         self.check(self.scan)
+
+    def test_sideways_photo_matches_text_layer(self):
+        self.check(self.sideways)
 
 
 if __name__ == "__main__":
