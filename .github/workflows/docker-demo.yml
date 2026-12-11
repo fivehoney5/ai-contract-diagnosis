@@ -26,23 +26,8 @@ jobs:
         run: docker compose up --build --wait --wait-timeout 120
       - name: Read a PNG as the API user without network access
         run: |
-          docker run --rm -i --network none --workdir /app "$(docker compose images -q api)" python - <<'PY'
-          import io
-          import os
-          from PIL import Image, ImageDraw, ImageFont
-          from document.contract.reader import read_contract
-
-          assert os.geteuid() != 0, "OCR must run as the unprivileged API user"
-          image = Image.new("RGB", (480, 120), "white")
-          font = ImageFont.load_default(size=60)
-          ImageDraw.Draw(image).text((30, 20), "123456789", fill="black", font=font)
-          png = io.BytesIO()
-          image.save(png, format="PNG")
-          result = read_contract(png.getvalue())
-          text = "".join(line.text for line in result.lines).replace(" ", "")
-          assert result.source == "ocr" and "123456789" in text, repr(text)
-          print("Offline OCR passed")
-          PY
+          test "$(docker compose exec -T api id -u)" != 0
+          docker run --rm --network none "$(docker compose images -q api)" python /app/check_ocr.py
       - name: Check web, API and account storage
         run: |
           url=http://127.0.0.1:8080

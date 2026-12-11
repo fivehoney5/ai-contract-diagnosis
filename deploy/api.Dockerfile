@@ -10,12 +10,8 @@ RUN pip install --no-cache-dir -r backend/requirements.txt
 
 # 실행 계정은 패키지 폴더에 쓸 수 없으므로 빌드할 때 한국어 OCR 모델을 준비한다.
 COPY document/contract document/contract
-RUN python - <<'PY'
-import numpy as np
-from document.contract.reader import rapidocr_engine
-
-rapidocr_engine().raw(np.full((64, 256, 3), 255, dtype=np.uint8))
-PY
+COPY deploy/check_ocr.py /app/check_ocr.py
+RUN python /app/check_ocr.py
 
 COPY backend/app backend/app
 COPY document document
