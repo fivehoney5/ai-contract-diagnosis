@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { createAnalysis } from '../api'
 import { DropZone } from '../components/DropZone'
 import { ProgressSteps } from '../components/ProgressSteps'
-import { checkFiles } from '../utils/files'
+import { prepareFiles } from '../utils/files'
 import { formatKRW } from '../utils/format'
 import type { HousingType, InputSummary } from '../types/analysis'
 
@@ -61,8 +61,6 @@ function UploadForm({ correction }: { correction?: InputSummary }) {
     if (correction?.contract_pages && contract.length === 0) {
       return setError('이전 분석에 사용한 임대차계약서를 다시 올려 주세요.')
     }
-    const fileError = checkFiles('등기부등본', registry) ?? checkFiles('임대차계약서', contract)
-    if (fileError) return setError(fileError)
 
     setError('')
     setFinished(false)
@@ -79,8 +77,8 @@ function UploadForm({ correction }: { correction?: InputSummary }) {
           dong_nm: dong.trim() || undefined,
           ho_nm: ho.trim() || undefined,
           other_tenant_deposits: otherWon === undefined ? undefined : Math.round(otherWon),
-          registry_files: registry,
-          contract_files: contract,
+          registry_files: await prepareFiles('등기부등본', registry),
+          contract_files: await prepareFiles('임대차계약서', contract),
         },
         controller.signal,
       )
