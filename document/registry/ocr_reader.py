@@ -32,11 +32,13 @@ from .pdf_reader import (
 
 PDF_RENDER_DPI = 216  # 스캔 PDF를 그림으로 바꿀 때 해상도 (계약서 모듈과 같음)
 EMPTY_EUL_MIN_SCORE = 0.90  # 명시적인 빈 을구 표기만 인정
-AMOUNT_MIN_SCORE = 0.90  # 금액 상자 OCR 점수가 이보다 낮으면 금액을 믿지 않는다
+AMOUNT_MIN_SCORE = 0.90  # 금액 상자 OCR 점수가 이보다 낮으면 금액을 믿지 않는다 (공식 수치가 아닌 팀 기준, docs/risk-rules.md)
 STRIKE_MIN_COVER = 0.70  # 가로선이 상자 폭의 이 비율 이상을 지나면 취소선
 STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으로 본다 (노이즈). 크게 하면 글자 사이가 이어져 오판한다
 RULE_GRAY_MAX = 200  # 표 테두리 찾을 때 이보다 어두우면 선으로 본다 (흐린 사진에서 가는 선은 회색이 됨)
 RULE_MIN_COVER = 0.80  # 첫 칸-마지막 칸 머리글 구간에서 이 비율 이상 이어지면 표 가로 테두리
+VCOL_MIN_COVER = 0.90  # 머리글 높이에서 이 비율 이상 이어지면 칸 사이 세로 테두리
+VCOL_MAX_WIDTH = 6  # 세로 테두리 최대 폭(픽셀, 216dpi. 실제 등기부 렌더·사진에서 1-3). 이보다 넓으면 글자 획 등으로 보고 테두리로 쓰지 않는다
 # 표 행처럼 보이는 줄 (날짜·금액). 머리글을 못 읽어 버린 줄 중 이런 줄이 있으면 표를 놓친 것이다
 ROW_LIKE_RE = re.compile(r"\d{4}\s*년\s*\d{1,2}\s*월|금\s*[\d,.]+\s*원")
 RANK_RE = re.compile(r"^\d{1,3}(?:-\d{1,3})?(?:\(전\d+(?:-\d+)?\))?$")
@@ -55,7 +57,9 @@ OCR_FIXES = (
     (re.compile(r"(?<=[^\d\s])(\d{6}\s*-\s*[\d*]{7})"), r" \1"),
 )
 # 쪽마다 되풀이되는 머리·꼬리 줄 (표 행으로 읽으면 안 됨)
-SKIP_LINE_WORDS = ("[집합건물]", "[건물]", "열람일시", "발행일", "관할등기소")
+SKIP_LINE_WORDS = ("[집합건물]", "[건물]", "열람일시", "발행일", "관할등기소",
+                   # 마지막 쪽 아래 안내문 (실제 열람용 등기부). 표 행에 이어 붙으면 안 됨
+                   "말소사항을표시함", "흑백으로출력", "법적인효력")
 
 
 @dataclass
@@ -80,15 +84,24 @@ def fix_text(text: str) -> str:
 
 # 【가 잘리거나 점·1·[ 로 읽혀도 되게 앞에 한글이 아닌 글자 2개까지 허용 (실제 폰 사진에서 ".갑 구 1(")
 OCR_SECTION_RE = re.compile(r"^[^가-힣]{0,2}(표제부|갑구|을구)")
+# 갑구·을구 제목 뒤의 고정 문구. 열람용 PDF는 가운데 큰 "열 람 용" 글자가 "갑 구"·"을 구" 위에 겹쳐
+# "을 O 구", "갑", "구"처럼 구 이름이 깨지거나 빠지는데 이 문구는 남는다 (2026-12-07 실제 열람용 등기부 4건).
+# 줄 전체가 이 문구(앞에 깨진 글자 4자까지)일 때만 맞춰 표 안 글자와 헷갈리지 않게 한다.
+OCR_SECTION_SUBTITLE_RE = re.compile(r"^[^()]{0,4}\(?(소유권이외의권리에관한사항|소유권에관한사항)\)?[^가-힣]{0,2}$")
 
 
 def match_title(text: str):
-    """OCR은 【】를 []나 1로 읽기도 하므로 줄 맨 앞의 구 이름으로도 맞춘다."""
+    """OCR은 【】를 []나 1로 읽기도 하므로 줄 맨 앞의 구 이름이나 제목 뒤 고정 문구로도 맞춘다."""
     s, sub = _match_title(text)
     if not s:
-        m = OCR_SECTION_RE.match(norm(text))
+        n = norm(text)
+        m = OCR_SECTION_RE.match(n)
         if m:
             s = {"표제부": "title", "갑구": "gap", "을구": "eul"}[m.group(1)]
+        else:
+            m = OCR_SECTION_SUBTITLE_RE.match(n)
+            if m:
+                s = "eul" if m.group(1).startswith("소유권이외") else "gap"
     return s, sub
 
 
@@ -280,6 +293,10 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
             if any(m in n for m in STOP_MARKERS):
                 stopped = page_read = True
                 break
+            if "이하여백" in n:
+                # 기록이 끝났다는 표시. 이 줄만 있는 마지막 쪽도 읽은 쪽이다 (못 읽은 쪽으로 세면 판단보류가 됨)
+                page_read = True
+                continue
             s, sub = match_title(joined)
             if s or sub:
                 flush()
@@ -294,7 +311,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
                 if all(b.score >= EMPTY_EUL_MIN_SCORE for b in line):
                     empty_eul = page_read = True
                 continue
-            hm = _header_map([b.text for b in line])
+            hm = _ocr_header_map(line)
             if hm and section is None:
                 # 구 제목을 못 읽은 채 표가 나오면 그 표의 권리를 통째로 놓친다 (어느 구인지 모름)
                 raise RegistryReadError("사진에서 표 위의 제목(표제부·갑구·을구)을 읽지 못했어요. "
@@ -302,7 +319,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
             if hm:
                 flush()
                 page_read = True
-                cols = sorted((line[i].x0, key) for i, key in hm.items())
+                cols = _header_cols(line, hm, light)
                 head_y[0] = sum(b.mid for b in line) / len(line)
                 continue
             if section is None or cols is None:
@@ -366,6 +383,60 @@ def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread
     if any(r.section in ("gap", "eul", "title") for r in rows) and not any(r.section == "gap" for r in rows):
         raise RegistryReadError("사진에서 소유자 기록(갑구)을 읽지 못했어요. "
                                 "갑구가 나온 쪽까지 모두 올려 주세요.")
+
+
+def _ocr_header_map(line: list[Box]) -> dict[int, str] | None:
+    """머리글 줄의 상자 번호 -> 칸 키. OCR은 띄어 쓴 "접 수"를 "접", "수" 두 상자로 읽기도 한다."""
+    hm = _header_map([b.text for b in line])
+    if hm is None:
+        return None
+    for i, b in enumerate(line):
+        if i not in hm and norm(b.text) == "접" and "receipt" not in hm.values():
+            hm[i] = "receipt"
+    return hm
+
+
+def _vertical_rule_x(mask, x0: float, x1: float, y0: float, y1: float) -> float | None:
+    """x0-x1 사이에서 y0-y1 높이를 (거의) 끝까지 지나는 세로 테두리의 x. 없으면 None."""
+    h, w = mask.shape
+    a, b = max(int(x0), 0), min(int(x1), w)
+    t, u = max(int(y0), 0), min(int(y1), h)
+    if b - a < 3 or u - t < 5:
+        return None
+    frac = mask[t:u, a:b].mean(axis=0)
+    # 이어진 열 묶음(선 한 줄)마다 가운데 x. 표 테두리는 얇다. 진하게 찍힌 "열 람 용" 글자의 굵은 세로 획은
+    # 폭이 넓어 테두리로 보지 않는다 (PR #118 리뷰)
+    lines, run = [], []
+    for i, v in enumerate(frac):
+        if v >= VCOL_MIN_COVER:
+            run.append(a + i)
+        elif run:
+            lines.append(run)
+            run = []
+    if run:
+        lines.append(run)
+    xs = [(r[0] + r[-1]) / 2 for r in lines if len(r) <= VCOL_MAX_WIDTH]
+    if not xs:
+        return None
+    mid = (x0 + x1) / 2
+    return float(min(xs, key=lambda x: abs(x - mid)))
+
+
+def _header_cols(line: list[Box], hm: dict[int, str], light) -> list[tuple[float, str]]:
+    """(칸 시작 x, 키) 목록. 실제 등기부는 머리글이 칸 가운데에 있어 머리글 왼쪽 끝을 칸 경계로 쓰면
+    넓은 칸(권리자 및 기타사항)의 앞부분 글자가 앞 칸으로 들어가고, "1번…말소"의 "1"이 순위번호 칸으로 간다
+    (2026-12-07 실제 열람용 등기부). 머리글 사이에 세로 테두리가 보이면 그 위치를 칸 경계로 쓴다."""
+    heads = sorted(((line[i], key) for i, key in hm.items()), key=lambda t: t[0].x0)
+    cols = [(heads[0][0].x0, heads[0][1])]
+    for (prev, _), (cur, key) in zip(heads, heads[1:]):
+        start = cur.x0
+        if light is not None:
+            pad = (cur.y1 - cur.y0) * 0.6
+            x = _vertical_rule_x(light, prev.x1, cur.x0, cur.mid - pad, cur.mid + pad)
+            if x is not None:
+                start = x + 8  # _line_cells는 칸 시작보다 8픽셀 앞을 경계로 쓴다
+        cols.append((start, key))
+    return cols
 
 
 def _line_cells(line: list[Box], cols, mask) -> dict:

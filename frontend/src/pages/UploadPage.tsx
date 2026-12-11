@@ -129,7 +129,7 @@ function UploadForm({ correction }: { correction?: InputSummary }) {
           onChange={setRegistry}
         />
         <DropZone
-          label="임대차계약서"
+          label="임대차계약서 (전세·월세 계약서)"
           description="PDF 또는 사진. 특약사항 칸이 보이게 찍어 주세요"
           files={contract}
           onChange={setContract}

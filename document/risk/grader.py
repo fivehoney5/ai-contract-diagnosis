@@ -279,11 +279,13 @@ def registry_summary(registry: dict | None) -> dict | None:
 
 
 def _price_status(price: dict | None, address: dict | None) -> dict:
+    # 원문 오류(reason_detail)는 서버 로그에만 남기고 분석 결과(API 응답·저장 이력)에는 넣지 않는다
     if price is not None:
-        return dict(price["data_status_item"])
+        item = dict(price["data_status_item"])
+        item.pop("reason_detail", None)  # 시세 원문 오류는 analyze_price가 이미 로그에 남김
+        return item
     if address is not None and address.get("status") != "ok":
         # 주소를 못 찾아 시세 조회를 못 한 경우: 주소 실패 코드를 그대로 쓴다
-        # 주소 API 원문 오류(reason_detail)는 서버 로그에만 남기고 분석 결과(API 응답·저장 이력)에는 넣지 않는다
         return _status("price", "failed", address.get("reason_code"), address.get("reason"))
     return _status("price", "not_provided")
 

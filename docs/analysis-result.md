@@ -29,8 +29,7 @@
 | `data_status.overall` | `complete` 또는 `incomplete` (하나라도 실패하면 incomplete) |
 | `data_status.items[]` | 부분별 상태. `part`는 `price`, `registry`, `special_terms`, `status`는 `ok`, `failed`, `not_provided` |
 | `data_status.items[].reason_code` | 실패 코드. `ADDRESS_NOT_FOUND`, `NO_TRADES`, `API_UNAVAILABLE`, `PARSE_FAILED` |
-| `data_status.items[].reason` | 화면에 보여 줄 실패 이유 문장. `price`가 `API_UNAVAILABLE`이면 `"실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요."`처럼 원문 오류 코드 없이 씀. 모든 모듈이 해요체로, 전문 용어는 풀어서 "무엇이 안 됐는지 + 무엇을 하면 되는지"를 씀 |
-| `data_status.items[].reason_detail` | `price` 실거래가 조회 실패(`API_UNAVAILABLE`, `PARSE_FAILED`)일 때만. 원문 오류(예: `API 오류 [04] HTTP_ERROR / HTTP 에러`). 로그·디버그용이라 화면에 쓰지 않음. 주소 변환 실패(`API_UNAVAILABLE`, `PARSE_FAILED`, 검색어 오류)로 시세를 못 구했을 때는 이 칸이 없고, `reason`은 "주소 확인 서비스에 일시적으로 연결하지 못했어요. 잠시 후 다시 시도해 주세요."처럼 원문 오류 없이 씀. 주소 API 원문 오류는 서버 로그에만 남김 |
+| `data_status.items[].reason` | 화면에 보여 줄 실패 이유 문장. `price`가 `API_UNAVAILABLE`이면 `"실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요."`처럼 원문 오류 코드 없이 씀. 모든 모듈이 해요체로, 전문 용어는 풀어서 "무엇이 안 됐는지 + 무엇을 하면 되는지"를 씀. 시세·주소 API의 원문 오류(예: `API 오류 [04] HTTP_ERROR / HTTP 에러`)는 분석 결과(API 응답·저장 이력)에 넣지 않고 서버 로그에만 남김 |
 | `data_status.items[].data_source` | `price` 항목만. 공공 API(실거래가·건축물대장) 응답을 어디서 받았는지. `api`(새로 조회, 일부만 캐시여도 api), `cache`(모두 만료 전 캐시), `stale_cache`(API가 실패해 만료된 저장본 사용), API를 부르지 않았으면 `null`. `stale_cache`이고 `status`가 `ok`이면 `reason`에 저장 시각 안내 문장이 들어갑니다. 화면 안내는 `stale_cache`일 때만 띄웁니다 (`cache`는 만료 전이라 사실상 최신). 만료 후 30일이 넘은 저장본은 쓰지 않고 `failed`(`API_UNAVAILABLE`)가 됩니다 |
 | `data_status.items[].data_saved_at` | `price` 항목만. `cache`·`stale_cache`일 때 사용한 캐시 데이터의 저장 시각(여러 건이면 가장 오래된 것). ISO 8601, `+09:00` (예: `"2026-11-20T14:30:00+09:00"`). `api`·`null`이면 `null`. 화면 날짜 표시는 `reason` 문장 대신 이 값을 씁니다 |
 | `property.housing_type` | 주택 유형. `아파트`, `오피스텔`, `연립다세대` |
@@ -53,7 +52,7 @@
 | `registry_summary.ownership_transfer_count` | 말소되지 않은 소유권이전 등기 건수. 등기부 재확인에서 소유자가 바뀌었는지 비교할 때 씀 (이름은 넣지 않음) |
 | `registry_summary.last_ownership_date` | 가장 최근 소유권보존·이전 접수일 (`YYYY-MM-DD`). 없으면 `null` |
 | `flags[]` | 신호 하나당 객체 하나. `code`, `level`(`안전`, `주의`, `위험`, `확인필요`), `value`, `threshold`, `source`, `message` |
-| `flags[].message` | 화면 신호 카드 제목 밑에 보여 줄 쉬운 한 문장(해요체). 왜 위험한지를 전문 용어 없이 쓰고 `value`가 있으면 숫자를 넣음. 예: `"보증금이 집값의 83%라서, 집이 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요."` 할 일은 넣지 않음(화면 문구표·`report_cards.actions`에 있음). `source`는 근거라 '더 보기'로 보냄. 위험 등급 모듈(`document/risk/messages.py`)이 마지막에 붙이며 등급에는 영향 없음. 문장표에 없는 새 코드는 `null` |
+| `flags[].message` | 화면 신호 카드 제목 밑에 보여 줄 쉬운 한 문장(해요체). 왜 위험한지를 전문 용어 없이 쓰고 `value`가 있으면 숫자를 넣음. 예: `"보증금이 추정 시세의 83%라서, 집이 경매로 넘어가면 보증금을 다 돌려받지 못할 수 있어요."` 할 일은 넣지 않음(화면 문구표·`report_cards.actions`에 있음). `source`는 근거라 '더 보기'로 보냄. 위험 등급 모듈(`document/risk/messages.py`)이 마지막에 붙이며 등급에는 영향 없음. 문장표에 없는 새 코드는 `null` |
 | `special_terms.extraction_status` | 특약 구역 추출 상태. `ok`, `failed`. 실패하면 AI는 누락 대신 판단 보류로 처리 |
 | `special_terms.section_text` | 마스킹을 마친 특약 구역 텍스트. 실패하면 `null` |
 | `special_terms.masked` | 개인정보(주민번호·전화·계좌·전자우편·당사자 이름) 마스킹 처리를 했는지. 개인정보가 하나도 없다는 보장은 아님 |
@@ -71,6 +70,8 @@
 ## 등급 정하는 방법 (팀 합의 2026-11-27)
 
 - 주의 구간은 70/80입니다. 전세가율·선순위 부담률이 70% 이상이면 주의, 80% 초과면 위험입니다.
+- 전세가율 `JEONSE_RATIO_HIGH`의 `source`는 "(70%는 서울시 「전세 사기 예방 A to Z」, 80% 초과 위험은 서울시 '내 손안에 서울' 안내)"로 끝납니다. 70%는 서울시 청년 안내서 「전세 사기 예방 A to Z」(전자책 11쪽 "전세가율이 70%를 넘지 않는 것이 안전한 보증금 수준"), 80% 초과 위험은 서울시 '내 손안에 서울' 2023.05.17 "80% 초과 시 위험"이 근거입니다. 주의 경계만 70%가 아니면 "(N% 이상 주의는 팀 기준, 80% 초과 위험은 서울시 안내)", 위험 경계를 80%가 아닌 값으로 바꾸면 "(팀 기준)"으로 돌아갑니다.
+- 공식 수치가 없는 기준은 `source`에 팀 기준이라고 적습니다. 등기부 열람 7일 `REGISTRY_OUTDATED`는 "(분석일 기준 경과 일수, 7일은 팀 기준)", 신축 `NO_BUILDING_TRADES`는 "(같은 건물 거래 건수, 준공 3년 이내. 3년은 팀 기준)"입니다. 신축 부풀림 의심 문구에도 "3년과 30%는 … 팀 기준"이라고 적습니다.
 - 선순위 부담률 `SENIOR_BURDEN_HIGH`의 `source`는 "(70%·80%는 HUG 반환보증 보증료 구간 경계)"로 끝납니다. HUG 부채비율 보증료 구간은 70% 이하 / 80% 이하 / 80% 초과입니다. 위험 경고 기준이 아니라 보증료 구간이라는 단서는 화면 카드에 넣지 않고 [리스크 규칙표](risk-rules.md)에만 둡니다. (팀 합의 2026-12-02)
 - 신축 부풀림 의심 `PRICE_INFLATION_SUSPECTED`는 `확인필요`입니다(등급 영향 없음). `source`는 "주변 시세보다 높아요. 감정평가나 주변 시세를 확인하세요."로 시작하고, 30%는 안내를 띄우는 팀 기준이라고 적습니다. (팀 합의 2026-12-02)
 - 입력 주소와 등기부 주소가 다르면 `판단보류`입니다.

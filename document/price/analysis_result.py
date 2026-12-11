@@ -29,6 +29,7 @@ from .estimator import (
     INFLATION_THRESHOLD,
     INFLATION_WARNING,
     INSUFFICIENT_SAMPLES,
+    NEW_BUILDING_YEARS,
     NO_BUILDING_TRADES,
     NO_TRADES_IN_DONG,
     NO_TRADES_IN_REGION,
@@ -100,9 +101,9 @@ INFLATION_NOTICE = "주변 시세보다 높아요. 감정평가나 주변 시세
 
 def inflation_source(label: str, threshold: float) -> str:
     """신축 부풀림 의심 안내 문구. 앞 문장은 화면 안내, 괄호 안은 근거."""
-    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 3년 이내 신축의 ㎡당 가격이 같은 동 비슷한 면적·연식 "
-            f"거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {round(threshold * 100):g}%는 공식 수치가 아니라 "
-            "안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
+    return (f"{INFLATION_NOTICE} 국토교통부 {label} 매매 실거래가 (준공 {NEW_BUILDING_YEARS}년 이내 신축의 ㎡당 가격이 같은 동 비슷한 "
+            f"면적·연식 거래의 ㎡당 중앙값보다 {round(threshold * 100):g}% 넘게 높음. {NEW_BUILDING_YEARS}년과 "
+            f"{round(threshold * 100):g}%는 공식 수치가 아니라 안내를 띄우는 팀 기준), 신축 빌라 시세 부풀림은 국토교통부·서울시가 밝힌 전세사기 유형 "
             "(찾기쉬운 생활법령정보 백문백답 \"전세사기피해의 유형\")")
 
 
@@ -140,20 +141,42 @@ def _flag(code, level, value, threshold, source) -> dict:
     return {"code": code, "level": level, "value": value, "threshold": threshold, "source": source}
 
 
+# 건축물대장 용도에 이 말이 있고 "아파트"가 없으면 아파트가 아닌 주택으로 본다
+NON_APARTMENT_HOUSING_WORDS = ("다세대", "연립", "다가구", "단독주택", "오피스텔")
+
+
+def _register_says_not_apartment(est: PriceEstimate | None) -> bool:
+    """건축물대장 용도(호실 용도가 있으면 그것, 없으면 기타용도)가 분명히 아파트가 아닌 주택이면 True. 모르면 False."""
+    info = est.building_info if est is not None else None
+    if info is None or not info.found:
+        return False
+    text = info.unit_purpose or info.etc_purpose
+    if not text or "아파트" in text:
+        return False
+    return any(w in text for w in NON_APARTMENT_HOUSING_WORDS)
+
+
 def price_flags(
     est: PriceEstimate | None,
     property_type: str,
     *,
     inflation_threshold: float = INFLATION_THRESHOLD,
 ) -> list[dict]:
-    """시세·건물에서 나온 신호 목록. 위반건축물 확인 안내는 항상 들어간다."""
+    """시세·건물에서 나온 신호 목록.
+
+    위반건축물 확인 안내는 아파트가 아닐 때만 넣는다. 안내 문장의 근거인 HUG 전세보증 조건이
+    위반건축물 거절에서 아파트를 빼기 때문 (messages.py VIOLATION_BUILDING_CHECK_NEEDED).
+    사용자가 아파트를 골랐어도 건축물대장 용도가 분명히 다세대·연립 같은 주택이면 넣는다.
+    대장을 모르면 고른 유형을 따른다.
+    """
     label = type_label(property_type)
     flags: list[dict] = []
     if est is not None:
         if est.reason_code == NO_BUILDING_TRADES:
             flags.append(_flag(
                 NO_BUILDING_TRADES, LEVEL_CAUTION, 0, 1,
-                f"국토교통부 {label} 매매 실거래가 (같은 건물 거래 건수, 준공 3년 이내)",
+                f"국토교통부 {label} 매매 실거래가 (같은 건물 거래 건수, 준공 {NEW_BUILDING_YEARS}년 이내. "
+                f"{NEW_BUILDING_YEARS}년은 팀 기준)",
             ))
         if INFLATION_WARNING in est.warnings and est.price_per_m2 and est.dong_reference_price_per_m2:
             flags.append(_flag(
@@ -172,7 +195,7 @@ def price_flags(
     checks = est.checks_needed if est is not None else [CHECK_VIOLATION]
     if CHECK_UNIT_PURPOSE in checks:
         flags.append(_flag(CHECK_UNIT_PURPOSE, LEVEL_CHECK, None, None, unit_purpose_source(est)))
-    if CHECK_VIOLATION in checks:
+    if CHECK_VIOLATION in checks and (normalize_type(property_type) != "apt" or _register_says_not_apartment(est)):
         flags.append(_flag(CHECK_VIOLATION, LEVEL_CHECK, None, None, VIOLATION_SOURCE))
     return flags
 

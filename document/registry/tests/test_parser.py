@@ -53,8 +53,13 @@ class ClassifyTest(unittest.TestCase):
             "주택임차권": "lease_right",
             "소유권보존": "ownership_preservation",
             "소유권이전": "ownership_transfer",
+            # 공유자 모두의 지분을 한 번에 넘김 (실제 등기부에서 확인, 2026-12-07). 한 사람 지분만이면 기타
+            "공유자전원지분전부\n이전": "ownership_transfer",
+            "2번가상인지분전부이전": "other",
+            "공유자전원지분전부이전청구권가등기": "provisional_registration",
             "1번근저당권설정등기말소": "cancellation",
             "2-1번근저당권변경등기말소": "cancellation",
+            "2번근저당권설정,\n4번근저당권설정,\n5번근저당권설정\n등기말소": "cancellation",
             "저당권설정": "hypothec",
         }
         for purpose, kind in cases.items():
@@ -64,6 +69,7 @@ class ClassifyTest(unittest.TestCase):
     def test_trust(self):
         self.assertEqual(classify("소유권이전", "2021년1월1일 신탁"), "trust")
         self.assertEqual(classify("신탁"), "trust")
+        self.assertEqual(classify("공유자전원지분전부이전", "2021년1월1일 신탁"), "trust")
         # 신탁이 끝나 소유권이 돌아온 경우는 소유권이전 + 말소 문구
         self.assertEqual(classify("소유권이전 3번신탁등기말소", "신탁재산의귀속"), "ownership_transfer")
 
@@ -71,6 +77,9 @@ class ClassifyTest(unittest.TestCase):
         self.assertEqual(cancel_refs("1번근저당권설정등기말소"), ["1"])
         self.assertEqual(cancel_refs("소유권이전\n3번신탁등기말소"), ["3"])
         self.assertEqual(cancel_refs("근저당권설정"), [])
+        # 여러 건을 한 줄로 말소 (실제 등기부에서 확인, 2026-12-07)
+        self.assertEqual(cancel_refs("2번근저당권설정,\n4번근저당권설정,\n5번근저당권설정\n등기말소"), ["2", "4", "5"])
+        self.assertEqual(cancel_refs("1번가압류, 2-1번근저당권변경 등기말소"), ["1", "2-1"])
 
 
 class AmountMaskTest(unittest.TestCase):
@@ -110,6 +119,25 @@ class EntriesTest(unittest.TestCase):
         self.assertEqual(by_rank(es, "eul", "5").cancelled_by, "6")
         self.assertEqual(by_rank(es, "eul", "2").status, "active")
         self.assertEqual(summarize(es)["senior_amount_total"], 50_000_000)
+
+    def test_multi_cancel_line(self):
+        """한 줄이 여러 근저당을 말소하면, 그 줄을 근저당으로 세지 않고 가리킨 근저당을 모두 말소한다.
+        예전에는 마지막 "5번…말소"만 떼어 남은 "2번근저당권설정, 4번근저당권설정,"을 금액 없는 근저당으로 봤다."""
+        rows = [
+            R("eul", "1", "근저당권설정", "채권최고액 금100,000,000원"),
+            R("eul", "2", "근저당권설정", "채권최고액 금200,000,000원"),
+            R("eul", "3", "근저당권설정", "채권최고액 금300,000,000원"),
+            R("eul", "4", "근저당권설정", "채권최고액 금400,000,000원"),
+            R("eul", "5", "1번근저당권설정,\n2번근저당권설정,\n4번근저당권설정\n등기말소"),
+        ]
+        es = build_entries(rows, trust_strike=False)  # 취소선 없이 말소 등기만으로 (사진·OCR 경로와 같음)
+        self.assertEqual(by_rank(es, "eul", "5").kind, "cancellation")
+        for rank in ("1", "2", "4"):
+            self.assertEqual(by_rank(es, "eul", rank).status, "cancelled")
+            self.assertEqual(by_rank(es, "eul", rank).cancelled_by, "5")
+        s = summarize(es)
+        self.assertEqual(s["senior_amount_total"], 300_000_000)
+        self.assertEqual(s["senior_amount_missing_ranks"], [])
 
     def test_partial_strike_is_not_cancel(self):
         es = build_entries([R("eul", "1", "근저당권설정", "채권최고액 금10,000,000원", struck=0.3)])
@@ -258,6 +286,34 @@ class TitleTest(unittest.TestCase):
         use = parse_title(rows, "[건물] 가상시 가상동 1")["building_use"]
         self.assertEqual((use["neighborhood_facility"], use["residential"]), (True, False))
 
+    def test_separate_land_cancelled(self):
+        """나중에 "N번 별도등기 말소"로 지워진 별도등기는 남아 있는 것으로 보지 않는다 (2026-12-07 실제 등기부 3건에서 확인).
+        사진·스캔은 취소선이 없을 수 있어 struck=0으로도 확인한다."""
+        land_right = T("land_right", {"rank": "1", "kind": "1 소유권대지권", "ratio": "258분의 23.77", "detail": "대지권"})
+
+        def sep(*rows):
+            return parse_title([land_right, *rows])["separate_land_registration"]
+
+        for struck in (0.0, 1.0):
+            with self.subTest(struck=struck):
+                self.assertFalse(sep(
+                    T("land_right", {"rank": "2 (전 2)", "detail": "1. 토지에 관하여 별도등기 있음\n1986년1월31일"}, struck),
+                    T("land_right", {"rank": "3", "detail": "2번 별도등기 말소\n2016년11월10일 등기"})))
+                # 일부말소는 남은 내용을 같은 행에 다시 적고, 그 행이 다시 말소된다
+                self.assertFalse(sep(
+                    T("land_right", {"rank": "2", "detail": "별도등기 있음 1토지(을구 5번, 6번 근저당권 설정 등기)"}, struck),
+                    T("land_right", {"rank": "3", "detail": "2번 별도등기 중 일부말소 별도등기 있음 1토지(을구 5번 근저당권 설정 등기)"}, struck),
+                    T("land_right", {"rank": "4", "detail": "3번 별도등기 말소 2020년10월16일 등기"})))
+        # 말소되지 않았거나, 일부만 말소되고 남은 별도등기는 그대로 본다
+        self.assertTrue(sep(T("land_right", {"rank": "2", "detail": "1토지 별도등기 있음 2014년4월21일 등기"})))
+        self.assertTrue(sep(
+            T("land_right", {"rank": "2", "detail": "별도등기 있음 1토지(을구 5번, 6번 근저당권 설정 등기)"}),
+            T("land_right", {"rank": "3", "detail": "2번 별도등기 중 일부말소 별도등기 있음 1토지(을구 5번 근저당권 설정 등기)"})))
+        # 다른 표(토지의 표시)의 같은 순위번호 말소는 대지권 표의 별도등기를 지우지 않는다
+        self.assertTrue(sep(
+            T("land_right", {"rank": "2", "detail": "토지에 관하여 별도등기 있음"}),
+            T("land", {"rank": "3", "detail": "2번 별도등기 말소"})))
+
 
 class FlagsTest(unittest.TestCase):
     def summary(self, **counts):
@@ -295,6 +351,7 @@ class FlagsTest(unittest.TestCase):
         self.assertEqual(fl["LAND_RIGHT_CHECK_NEEDED"]["level"], "확인필요")
         self.assertEqual(fl["REGISTRY_OUTDATED"]["value"], 25)
         self.assertEqual(fl["REGISTRY_OUTDATED"]["threshold"], 7)
+        self.assertIn("7일은 팀 기준", fl["REGISTRY_OUTDATED"]["source"])  # 7일은 공식 수치가 아님
         # 일반 건물(집합건물 아님)은 대지권 신호 대신 선순위 보증금 확인 안내
         general = self.codes(registry_flags(self.summary(), self.title(land=False), is_collective=False,
                                             issued=None, today=None))

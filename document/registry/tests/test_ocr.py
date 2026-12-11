@@ -193,6 +193,25 @@ class FakeOcrTest(unittest.TestCase):
         # 두 장 중 한 장을 하나도 못 읽으면 그 장의 권리를 놓친다
         self.assert_failed(self.run_pages([basic_page(), [box("흐릿", 100, 100, score=0.3)]]), "2번째")
 
+    def test_blank_last_page_with_end_mark(self):
+        # 마지막 쪽에 "이하여백"과 꼬리말만 있으면 놓친 권리가 없다 (실제 열람용 등기부에서 확인)
+        last = page([[box("-- 이 하 여 백 --", 300, 100)], [box("열람일시 : 2026년11월25일 10시00분00초", 100, 1300)]])
+        r = self.run_pages([basic_page(), last])
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        self.assertEqual(r["senior_amount_used"], 120000000)
+
+    def test_section_title_covered_by_watermark(self):
+        # 구 이름이 "을 O 구"로 깨져도 뒤 문구로 을구를 알아본다. 갑구·을구가 섞이지 않아야 한다
+        broken = {"[갑 구 1(소유권에 관한 사항)": "갑 (소유권에 관한 사항)",
+                  "1을 구1(소유권 이외의 권리에 관한 사항)": "을 O 구 (소유권 이외의 권리에 관한 사항 )"}
+        p = [(broken.get(text, text), pts, score) for text, pts, score in basic_page()]
+        self.assertEqual(sum(text in broken.values() for text, _, _ in p), 2)
+        r = self.run_pages([p])
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        ents = {(e["section"], e["rank"]): e["kind"] for e in r["detail"]["entries"]}
+        self.assertEqual(ents, {("gap", "1"): "ownership_preservation", ("gap", "2"): "ownership_transfer",
+                                ("eul", "1"): "mortgage"})
+
     # ---- 건물 유형: 사진에 표제부·쪽 머리가 없으면 등기부만으로는 모른다 ----
 
     def no_header_page(self):
@@ -266,6 +285,42 @@ class HelperTest(unittest.TestCase):
         self.assertEqual(match_title("[갑 구 ](소유권에 관한 사항)")[0], "gap")
         self.assertEqual(match_title("[표제 부1(전유부분의 건물의 표시)"), ("title", "unit"))
         self.assertEqual(match_title("소유권이전")[0], None)
+        # 열람용 PDF는 큰 "열 람 용" 글자가 구 이름 위에 겹쳐 구 이름이 깨지거나 빠진다. 뒤 고정 문구로 맞춘다
+        self.assertEqual(match_title("을 O 구 (소유권 이외의 권리에 관한 사항 )")[0], "eul")
+        self.assertEqual(match_title("구 (소유권 이외의 권리에 관한 사항 )")[0], "eul")
+        self.assertEqual(match_title("갑 (소유권에 관한 사항)")[0], "gap")
+        self.assertEqual(match_title("(소유권에 관한 사항)")[0], "gap")
+        # 표 안 글자에 같은 낱말이 섞인 줄은 제목이 아니다
+        self.assertEqual(match_title("1 소유권이전 2020년1월2일 (소유권에 관한 사항)")[0], None)
+
+    @unittest.skipUnless(HAVE_PIL, "Pillow·numpy 없음")
+    def test_header_cols_follow_vertical_rules(self):
+        # 실제 등기부는 머리글이 칸 가운데에 있다. 세로 테두리가 보이면 그 위치가 칸 경계다
+        from PIL import ImageDraw
+
+        from document.registry.ocr_reader import _header_cols, _ink_mask, _line_cells, _ocr_header_map, _to_boxes
+
+        img = Image.new("RGB", (1400, 400), "white")
+        d = ImageDraw.Draw(img)
+        for x in (60, 200, 520, 760, 1000, 1390):
+            d.line([(x, 50), (x, 390)], fill="black", width=2)
+        head = _to_boxes([box("순위번호", 80, 100), box("등기목적", 300, 100), box("접", 600, 100),
+                          box("수", 660, 100), box("등기원인", 820, 100), box("권리자 및 기타사항", 1080, 100)])
+        hm = _ocr_header_map(head)
+        self.assertIn("receipt", hm.values())  # 띄어 쓴 "접 수"
+        cols = _header_cols(head, hm, _ink_mask(img, 200))
+        self.assertEqual([k for _, k in cols], ["rank", "purpose", "receipt", "cause", "holder"])
+        # "1번…말소"가 등기목적 칸 왼쪽 끝(머리글보다 앞)에서 시작해도 순위번호 칸으로 가지 않는다
+        cells = _line_cells(_to_boxes([box("2", 120, 200), box("1번근저당권설정등기말소", 210, 200, x1=500),
+                                       box("근저당권자 가상은행", 1010, 200)]), cols, None)["cells"]
+        self.assertEqual(cells["rank"], "2")
+        self.assertEqual(cells["purpose"], "1번근저당권설정등기말소")
+        self.assertEqual(cells["holder"], "근저당권자 가상은행")
+        # 진하게 찍힌 "열 람 용" 글자의 굵은 세로 획이 가운데에 더 가까워도 얇은 테두리를 고른다 (PR #118 리뷰)
+        d.rectangle([(488, 50), (500, 390)], fill="gray")  # 등기목적(-388)과 접(600-) 사이 가운데
+        self.assertEqual(_header_cols(head, hm, _ink_mask(img, 200))[1:], cols[1:])
+        # 테두리가 없으면(가상 사진) 예전처럼 머리글 왼쪽 끝을 쓴다
+        self.assertEqual(_header_cols(head, hm, None)[1][0], head[1].x0)
 
     def test_fixes(self):
         self.assertEqual(fix_text("그저당귀설정"), "근저당권설정")

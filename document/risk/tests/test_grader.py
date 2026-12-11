@@ -167,6 +167,23 @@ class BandTest(unittest.TestCase):
         self.assertNotIn("팀 기준", f["source"])
         self.assertNotIn("초안", f["source"])
 
+    def test_default_jeonse_source_is_seoul_both(self):
+        # 70%는 서울시 「전세 사기 예방 A to Z」, 80% 초과 위험은 서울시 '내 손안에 서울'(2023.05.17) 안내
+        f = ratio_flags({"jeonse_ratio": 0.75, "senior_burden_ratio": None})[0]
+        self.assertTrue(f["source"].endswith(
+            "(70%는 서울시 「전세 사기 예방 A to Z」, 80% 초과 위험은 서울시 '내 손안에 서울' 안내)"))
+        self.assertNotIn("팀 기준", f["source"])
+
+    def test_jeonse_caution_changed_marks_team(self):
+        f = ratio_flags({"jeonse_ratio": 0.75, "senior_burden_ratio": None}, RiskConfig(jeonse_caution=0.65))[0]
+        self.assertTrue(f["source"].endswith("(65% 이상 주의는 팀 기준, 80% 초과 위험은 서울시 안내)"))
+        self.assertNotIn("A to Z", f["source"])
+
+    def test_jeonse_danger_changed_falls_back_to_team(self):
+        f = ratio_flags({"jeonse_ratio": 0.75, "senior_burden_ratio": None}, RiskConfig(jeonse_danger=0.9))[0]
+        self.assertTrue(f["source"].endswith("(팀 기준)"))
+        self.assertNotIn("서울시", f["source"])
+
     def test_only_danger_boundary_changed_falls_back_to_team(self):
         f = ratio_flags({"jeonse_ratio": None, "senior_burden_ratio": 0.75}, RiskConfig(senior_caution=0.65))[0]
         self.assertIn("(팀 기준)", f["source"])
@@ -305,6 +322,21 @@ class PartsTest(unittest.TestCase):
         self.assertNotIn("reason_detail", item)
         self.assertNotIn("JUSO_API_KEY", str(r))
         self.assertEqual(r["price_card"]["senior_amount_used"], 0)
+
+    def test_price_api_failure_detail_not_in_result(self):
+        status = {"status": "failed", "reason_code": "API_UNAVAILABLE",
+                  "reason": "실거래가 서비스에 잠시 연결하지 못했어요. 잠시 후 다시 시도해 주세요.",
+                  "reason_detail": "API 오류 [04] HTTP_ERROR / HTTP 에러",
+                  "data_source": None, "data_saved_at": None}
+        price = price_part(price=None, status=status)
+        before = copy.deepcopy(price)
+        r = full(price=price)
+        item = next(i for i in r["data_status"]["items"] if i["part"] == "price")
+        self.assertEqual((item["reason_code"], item["reason"]), ("API_UNAVAILABLE", status["reason"]))
+        # 시세 원문 오류도 API 응답·저장 이력에 남기지 않는다 (서버 로그에만)
+        self.assertNotIn("reason_detail", item)
+        self.assertNotIn("HTTP_ERROR", str(r))
+        self.assertEqual(price, before)  # 입력은 건드리지 않음
 
     def test_price_senior_kept_over_registry(self):
         r = full(price=price_part(senior=10_000_000), registry=registry_part(senior=24_000_000))
