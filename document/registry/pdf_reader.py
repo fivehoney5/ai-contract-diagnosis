@@ -153,6 +153,7 @@ def read_registry_pdf(source) -> RegistryDocument:
             raise NoTextLayerError("글자 층이 없는 PDF입니다 (스캔 이미지로 보임)")
 
         section = subsection = None
+        titles_seen: set[str] = set()  # 제목을 읽은 구
         col_map: dict[int, str] | None = None
         stopped = False
         for pno, page in enumerate(pdf.pages, start=1):
@@ -209,6 +210,7 @@ def read_registry_pdf(source) -> RegistryDocument:
                         break
                     if s:
                         section, subsection, col_map = s, None, None
+                        titles_seen.add(s)
                     if sub:
                         subsection, col_map = sub, None
                     continue
@@ -235,6 +237,7 @@ def read_registry_pdf(source) -> RegistryDocument:
                 if s or sub:
                     if s:
                         section, subsection, col_map = s, None, None
+                        titles_seen.add(s)
                     if sub:
                         subsection, col_map = sub, None
                     continue
@@ -259,4 +262,14 @@ def read_registry_pdf(source) -> RegistryDocument:
 
     if not any(r.section in ("gap", "eul") for r in rows) and not any(r.section == "title" for r in rows):
         raise RegistryReadError("PDF에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 인터넷등기소에서 발급한 등기부인지 확인해 주세요.")
+    # 갑구·을구 제목이 하나라도 없으면 그 쪽을 빼고 저장한 PDF다(일부 쪽만 다시 저장 등). 그대로 두면 압류·근저당을
+    # 놓쳐 "정상, 선순위 0원"으로 실제보다 안전하게 나온다. 실제 열람 등기부(12/7 실등기부 4건·샘플 1건)는 모두
+    # 꼬리말에 "기록사항 없는 갑구, 을구는 '기록사항 없음'으로 표시함"이 있어, 기록이 없어도 두 제목은 늘 찍힌다.
+    # 사진 경로(ocr_reader)의 갑구 없음·을구 없음 검사와 같다
+    if "gap" not in titles_seen:
+        raise RegistryReadError("등기부 PDF에서 소유자 기록(갑구) 쪽을 찾지 못했어요. "
+                                "인터넷등기소에서 받은 PDF를 쪽을 빼지 말고 그대로 올려 주세요.")
+    if "eul" not in titles_seen:
+        raise RegistryReadError("등기부 PDF에서 을구(근저당 등 빚 기록) 쪽을 찾지 못했어요. 실제 등기부는 기록이 없어도 "
+                                "을구에 '기록사항 없음'이 찍혀 있으니, 인터넷등기소에서 받은 PDF를 쪽을 빼지 말고 그대로 올려 주세요.")
     return RegistryDocument(rows, header_text, issued_text, page_count)

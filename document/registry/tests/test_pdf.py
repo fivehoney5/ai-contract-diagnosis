@@ -173,6 +173,28 @@ class FailureTest(unittest.TestCase):
         self.assertParseFailed(analyze_registry(os.path.join(ROOT, "no_such_registry.pdf")), "PDF")
 
     @unittest.skipUnless(FONT, "한글 글꼴 없음")
+    def test_eul_missing_fails(self):
+        # 을구 쪽을 빼고 저장한 PDF: 갑구만 읽고 을구 제목이 없다 -> 근저당을 놓쳐 선순위 0원이 되므로 판단보류
+        gap = [
+            ("title", "【 갑 구 】 ( 소유권에 관한 사항 )"),
+            ("table", GAP_HEADERS, GAP_WIDTHS, [
+                (["1", "소유권보존", "2015년1월1일", "", "소유자 주식회사가상건설"], False),
+            ]),
+        ]
+        self.assertParseFailed(analyze_registry(make_pdf([gap]), today=TODAY), "을구(근저당 등 빚 기록) 쪽을 찾지 못했어요")
+        # 실제 등기부처럼 을구 제목 아래 "기록사항 없음"이 있으면 빈 을구로 읽는다
+        eul = [("title", "【 을 구 】 ( 소유권 이외의 권리에 관한 사항 )"), ("text", "기록사항 없음")]
+        r = analyze_registry(make_pdf([gap, eul]), today=TODAY)
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        self.assertEqual(r["senior_amount_used"], 0)
+
+    @unittest.skipUnless(FONT, "한글 글꼴 없음")
+    def test_gap_missing_fails(self):
+        # 표제부 쪽만 저장한 PDF (갑구·을구가 같은 쪽에 있는 등기부에서 그 쪽을 뺀 경우) -> 판단보류
+        title_only = sample_pages()[0]
+        self.assertParseFailed(analyze_registry(make_pdf([title_only]), today=TODAY), "소유자 기록(갑구) 쪽을 찾지 못했어요")
+
+    @unittest.skipUnless(FONT, "한글 글꼴 없음")
     def test_not_a_registry(self):
         r = analyze_registry(make_pdf([[("text", "등기부가 아닌 문서입니다")]], header="", issued=""))
         self.assertParseFailed(r, "찾지 못했어요")
