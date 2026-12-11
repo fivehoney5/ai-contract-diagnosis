@@ -351,6 +351,13 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         if mains and mains != set(range(1, max(mains) + 1)):
             raise RegistryReadError("사진에서 순위번호 일부를 읽지 못해 빠진 줄이 있을 수 있어요. "
                                     "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+    # 갑구는 읽었는데 을구 제목이 한 번도 없으면 을구 쪽을 안 찍었거나 잘린 것이다. 그대로 두면 근저당을 놓쳐
+    # 선순위 0원으로 실제보다 안전하게 나온다. 실제 열람 등기부(12/7 실등기부 4건·샘플 1건)는 모두 꼬리말에
+    # "기록사항 없는 갑구, 을구는 '기록사항 없음'으로 표시함"이 있어, 기록이 없어도 을구 제목은 늘 찍힌다.
+    # 다른 구 검사(순위번호 겹침 등)가 더 구체적인 이유를 주므로 그 뒤에 본다. 글자 층 PDF 경로는 그대로 둔다
+    if any(r.section == "gap" for r in rows) and "eul" not in titles_seen:
+        raise RegistryReadError("사진에서 을구(근저당 등 빚 기록) 쪽을 찾지 못했어요. 실제 등기부는 기록이 없어도 "
+                                "을구에 '기록사항 없음'이 찍혀 있으니, 을구가 나온 쪽까지 모두 올려 주세요.")
     if not any(r.section in ("gap", "eul", "title") for r in rows):
         raise RegistryReadError("스캔본·사진에서 등기부 표(표제부·갑구·을구)를 찾지 못했어요. 더 밝고 반듯하게 찍어 주세요.")
     score = round(sum(scores) / len(scores), 4) if scores else None

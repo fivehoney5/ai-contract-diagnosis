@@ -189,6 +189,15 @@ class FakeOcrTest(unittest.TestCase):
         p = [it for it in basic_page() if not 150 <= it[1][0][1] <= 330]
         self.assert_failed(self.run_pages([p]), "소유자 기록(갑구)")
 
+    def test_eul_missing_fails(self):
+        # 을구 쪽을 안 찍었거나 잘린 사진: 갑구만 읽고 을구 제목이 없다 -> 근저당을 놓쳐 선순위 0원이 되므로 판단보류
+        p = [it for it in basic_page() if it[1][0][1] < 430 or it[1][0][1] >= 1300]
+        self.assert_failed(self.run_pages([p]), "을구(근저당 등 빚 기록) 쪽을 찾지 못했어요")
+        # 실제 등기부처럼 을구 제목 아래 "기록사항 없음"이 있으면 빈 을구로 읽는다
+        r = self.run_pages([p + [box("1을 구1(소유권 이외의 권리에 관한 사항)", 100, 430), box("기록사항 없음", 160, 480)]])
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        self.assertEqual(r["senior_amount_used"], 0)
+
     def test_unread_page_fails(self):
         # 두 장 중 한 장을 하나도 못 읽으면 그 장의 권리를 놓친다
         self.assert_failed(self.run_pages([basic_page(), [box("흐릿", 100, 100, score=0.3)]]), "2번째")
