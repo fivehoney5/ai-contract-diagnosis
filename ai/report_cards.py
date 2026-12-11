@@ -2,9 +2,9 @@
 import json
 import sys
 
-from .clause_review import review_extracted_clause
+from .clause_review import review_extracted_clauses
 from .grounded_explanation import rank_trust_evidence
-from .grounded_draft import apply_grounded_draft
+from .grounded_draft import TEMPLATE_ID, apply_grounded_draft
 from .public_evidence import OTHER_TENANT_EVIDENCE, resolve_evidence
 from .registry_evidence import (
     load_registry_guides,
@@ -178,10 +178,12 @@ def enrich_analysis_result(analysis, *, select_explanation=None, retrieve=None, 
     """Add report cards and local clause review before persisting the analysis."""
     result = {**analysis, "report_cards": build_report(analysis, select_explanation=select_explanation, retrieve=retrieve, compose=compose)["report_cards"]}
     if analysis.get("special_terms") is not None:
-        review = review_extracted_clause(analysis["special_terms"], retrieve=retrieve)
-        if review.get("suggestion"):
-            review = apply_grounded_draft(review, topic="security_interest", compose=compose)
-        result["clause_review"] = review
+        reviews = review_extracted_clauses(analysis["special_terms"], retrieve=retrieve)
+        for index, review in enumerate(reviews):
+            if review.get("suggestion") and any(e["id"] == TEMPLATE_ID for e in review["evidence"]):
+                reviews[index] = apply_grounded_draft(review, topic="security_interest", compose=compose)
+        result["clause_review"] = reviews[0]
+        result["clause_reviews"] = reviews
     return result
 
 
