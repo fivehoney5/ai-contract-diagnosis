@@ -37,6 +37,7 @@ STRIKE_MIN_COVER = 0.70  # 가로선이 상자 폭의 이 비율 이상을 지�
 STRIKE_GAP = 2  # 가로선이 이 픽셀 이하로 끊겨도 이어진 것으로 본다 (노이즈). 크게 하면 글자 사이가 이어져 오판한다
 RULE_GRAY_MAX = 200  # 표 테두리 찾을 때 이보다 어두우면 선으로 본다 (흐린 사진에서 가는 선은 회색이 됨)
 RULE_MIN_COVER = 0.80  # 첫 칸-마지막 칸 머리글 구간에서 이 비율 이상 이어지면 표 가로 테두리
+RULE_SEG_WIDTH = 100  # 가로 테두리를 볼 때 너비를 이 픽셀 조각으로 나눠 조각마다 남은 기울기를 따로 맞춘다
 VCOL_MIN_COVER = 0.90  # 머리글 높이에서 이 비율 이상 이어지면 칸 사이 세로 테두리
 VCOL_MAX_WIDTH = 6  # 세로 테두리 최대 폭(픽셀, 216dpi. 실제 등기부 렌더·사진에서 1-3). 이보다 넓으면 글자 획 등으로 보고 테두리로 쓰지 않는다
 # 표 행처럼 보이는 줄 (날짜·금액). 머리글을 못 읽어 버린 줄 중 이런 줄이 있으면 표를 놓친 것이다
@@ -59,7 +60,8 @@ OCR_FIXES = (
 # 쪽마다 되풀이되는 머리·꼬리 줄 (표 행으로 읽으면 안 됨)
 SKIP_LINE_WORDS = ("[집합건물]", "[건물]", "열람일시", "발행일", "관할등기소",
                    # 마지막 쪽 아래 안내문 (실제 열람용 등기부). 표 행에 이어 붙으면 안 됨
-                   "말소사항을표시함", "흑백으로출력", "법적인효력")
+                   # "흑백"을 "혹백"으로 잘못 읽는 일이 있어 "백으로출력"으로 찾는다
+                   "말소사항을표시함", "백으로출력", "컬러또는", "법적인효력")
 
 
 @dataclass
@@ -314,7 +316,7 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
             if hm and section is None:
                 # 구 제목을 못 읽은 채 표가 나오면 그 표의 권리를 통째로 놓친다 (어느 구인지 모름)
                 raise RegistryReadError("사진에서 표 위의 제목(표제부·갑구·을구)을 읽지 못했어요. "
-                                        "제목까지 나오게 찍거나 PDF 원본을 올려 주세요.")
+                                        "제목까지 나오게 찍어 첫 쪽부터 순서대로 올리거나 PDF 원본을 올려 주세요.")
             if hm:
                 flush()
                 page_read = True
@@ -343,7 +345,8 @@ def read_registry_images(images, engine=None) -> tuple[RegistryDocument, float |
         rank = r.cells.get("rank")
         if r.section in ("gap", "eul") and rank:
             if (r.section, rank) in seen:
-                raise RegistryReadError("사진에서 갑구와 을구를 확실히 나누지 못했어요. 더 선명하게 찍거나 PDF 원본을 올려 주세요.")
+                raise RegistryReadError("사진에서 갑구와 을구를 확실히 나누지 못했어요. 같은 쪽을 두 번 올리지 않았는지, "
+                                        "쪽 순서가 맞는지 확인해 첫 쪽부터 한 번씩 올리거나 PDF 원본을 올려 주세요.")
             seen.add((r.section, rank))
     # 순위번호는 구마다 1부터 빠짐없이 이어진다. 빠진 번호가 있으면 행을 놓친 것이므로 읽지 않는다
     for sec in ("gap", "eul"):
@@ -371,7 +374,7 @@ def _check_complete(rows: list[Row], titles_seen: set[str], dropped: int, unread
     if unread_pages and n_pages > 1:
         pages = ", ".join(str(p) for p in unread_pages)
         raise RegistryReadError(f"올린 사진 중 {pages}번째에서 등기부 표를 읽지 못했어요. "
-                                "그 쪽을 더 선명하게 다시 찍거나 PDF 원본을 올려 주세요.")
+                                "사진이 거꾸로 되어 있으면 바로 세워서, 아니면 더 선명하게 다시 찍거나 PDF 원본을 올려 주세요.")
     if dropped:
         raise RegistryReadError("사진에서 표 머리글(순위번호·등기목적 등)을 읽지 못해 일부 표를 건너뛰었어요. "
                                 "더 선명하게 찍거나 PDF 원본을 올려 주세요.")
@@ -489,9 +492,10 @@ def _rule_ys(mask, cols) -> list[float]:
     x1 = min(int(cols[-1][0]) + 60, w)
     if x1 - x0 < 50:
         return []
-    frac = mask[:, x0:x1].mean(axis=1)
-    # 기울기 보정 뒤 조금 남은 기울기로 선이 2-3줄에 걸칠 수 있어 위아래 2픽셀을 같이 본다
-    near = np.max(np.stack([np.roll(frac, d) for d in (-2, -1, 0, 1, 2)]), axis=0)
+    # 기울기 보정 뒤 조금 남은 기울기로 선이 표 너비에 걸쳐 몇 픽셀 오르내린다. 너비를 조각으로 나눠
+    # 조각마다 위아래 2픽셀 안에서 가장 진한 줄을 고른 뒤 평균한다 (한 줄로만 보면 선의 일부만 잡혀 테두리를 놓침)
+    segs = [mask[:, s:min(s + RULE_SEG_WIDTH, x1)].mean(axis=1) for s in range(x0, x1, RULE_SEG_WIDTH)]
+    near = np.mean([np.max(np.stack([np.roll(f, d) for d in (-2, -1, 0, 1, 2)]), axis=0) for f in segs], axis=0)
     hit = np.where(near >= RULE_MIN_COVER)[0]
     ys: list[float] = []
     for y in hit:
