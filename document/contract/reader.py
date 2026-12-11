@@ -19,6 +19,8 @@ IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 PDF_RENDER_SCALE = 3.0  # 스캔 PDF를 그림으로 바꿀 때 배율 (72dpi x 3 = 216dpi)
 MIN_TEXT_CHARS = 20
 DESKEW_MIN_DEGREES = 0.5  # 이보다 기울면 돌려서 다시 읽는다  # 쪽 전체 글자 수가 이보다 적으면 글자 층이 없다고 본다
+SIDEWAYS_MIN_BOXES = 8  # 두 글자 이상 상자가 이보다 적으면 누웠는지 판단하지 않는다
+SIDEWAYS_SHARE = 0.6  # 두 글자 이상 상자 중 세로로 긴 상자가 이 비율 이상이면 90도 누운 사진으로 본다
 
 
 class ContractReadError(Exception):
@@ -82,8 +84,7 @@ def rapidocr_engine():
     def run(image):
         import numpy as np
 
-        image = image.convert("RGB")
-        items = ocr(np.asarray(image))
+        image, items = upright(image.convert("RGB"), ocr)
         angle = estimate_skew(items)
         if abs(angle) >= DESKEW_MIN_DEGREES:
             # 사진이 기울어 있으면 반듯하게 돌린 뒤 다시 읽는다
@@ -95,6 +96,44 @@ def rapidocr_engine():
 
     run.raw = ocr  # 기울기 보정 없이 한 번만 읽기 (등기부 모듈이 보정한 그림을 직접 쓰려고 씀)
     return run
+
+
+def _is_vertical(pts) -> bool:
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return (max(ys) - min(ys)) >= 1.5 * (max(xs) - min(xs))
+
+
+def is_sideways(items) -> bool:
+    """글자 상자 대부분이 세로로 길면 90도 누운 사진이다 (휴대폰을 문서와 다른 방향으로 들고 찍은 경우).
+    한 글자 상자(순위번호 "1" 등)는 원래 세로로 길 수 있어 뺀다."""
+    words = [pts for text, pts, _s in items if len((text or "").strip()) >= 2]
+    if len(words) < SIDEWAYS_MIN_BOXES:
+        return False
+    return sum(_is_vertical(pts) for pts in words) / len(words) >= SIDEWAYS_SHARE
+
+
+def _upright_weight(items) -> float:
+    """가로 글자 상자의 점수 합. 바로 선 방향일수록 가로 상자가 많고 점수가 높다."""
+    return sum(s for text, pts, s in items if (text or "").strip() and not _is_vertical(pts))
+
+
+def upright(image, ocr):
+    """(그림, 글자 상자). 90도 누운 사진이면 왼쪽·오른쪽으로 돌려 읽어 보고 바로 선 쪽을 고른다.
+    누운 사진은 줄이 세로로 흩어져 표 머리글을 못 찾으므로 판단보류가 된다. 반듯한 사진은 한 번만 읽는다."""
+    import numpy as np
+
+    items = ocr(np.asarray(image))
+    if not is_sideways(items):
+        return image, items
+    best = (image, items, _upright_weight(items))
+    for degrees in (90, -90):
+        turned = image.rotate(degrees, expand=True)
+        turned_items = ocr(np.asarray(turned))
+        weight = _upright_weight(turned_items)
+        if weight > best[2]:
+            best = (turned, turned_items, weight)
+    return best[0], best[1]
 
 
 def estimate_skew(items) -> float:
