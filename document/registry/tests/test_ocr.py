@@ -435,6 +435,10 @@ class RealOcrTest(unittest.TestCase):
         # 휴대폰을 옆으로 들고 찍은 사진: 쪽마다 왼쪽·오른쪽으로 번갈아 90도 눕힌다
         sideways = [p.rotate(90 if i % 2 == 0 else -90, expand=True) for i, p in enumerate(photos)]
         cls.sideways = analyze_registry([to_jpeg(p) for p in sideways], today=TODAY)
+        # 0.5도(DESKEW_MIN_DEGREES) 미만으로 기운 사진은 바로 세우지 않아 기울기가 그대로 남는다
+        # 선명한 사진일수록 테두리가 가늘어 놓치기 쉽다 (흐림·노이즈를 넣으면 선이 번져 고치기 전 코드도 통과함)
+        slight = pdf_to_photos(io.BytesIO(pdf), angle=0.3, noise=0, blur=0)
+        cls.slight = analyze_registry([to_jpeg(p) for p in slight], today=TODAY)
 
     @staticmethod
     def key(r):
@@ -457,6 +461,9 @@ class RealOcrTest(unittest.TestCase):
 
     def test_sideways_photo_matches_text_layer(self):
         self.check(self.sideways)
+
+    def test_slightly_tilted_photo_matches_text_layer(self):
+        self.check(self.slight)
 
 
 if __name__ == "__main__":
