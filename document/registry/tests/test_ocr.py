@@ -10,6 +10,7 @@ import os
 import sys
 import unittest
 from datetime import date
+from unittest import mock
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 sys.path.insert(0, ROOT)
@@ -33,7 +34,7 @@ except ImportError:
 
 from fake_registry import find_korean_font, make_pdf, sample_pages  # noqa: E402
 
-from document.registry import analyze_registry  # noqa: E402
+from document.registry import analyze_registry, ocr_reader  # noqa: E402
 from document.registry.ocr_reader import Box, _snap, _split_box, fix_text, match_title  # noqa: E402
 
 FONT = find_korean_font()
@@ -435,10 +436,22 @@ class RealOcrTest(unittest.TestCase):
         # 휴대폰을 옆으로 들고 찍은 사진: 쪽마다 왼쪽·오른쪽으로 번갈아 90도 눕힌다
         sideways = [p.rotate(90 if i % 2 == 0 else -90, expand=True) for i, p in enumerate(photos)]
         cls.sideways = analyze_registry([to_jpeg(p) for p in sideways], today=TODAY)
-        # 0.5도(DESKEW_MIN_DEGREES) 미만으로 기운 사진은 바로 세우지 않아 기울기가 그대로 남는다
-        # 선명한 사진일수록 테두리가 가늘어 놓치기 쉽다 (흐림·노이즈를 넣으면 선이 번져 고치기 전 코드도 통과함)
-        slight = pdf_to_photos(io.BytesIO(pdf), angle=0.3, noise=0, blur=0)
-        cls.slight = analyze_registry([to_jpeg(p) for p in slight], today=TODAY)
+        # 0.5도(DESKEW_MIN_DEGREES) 미만으로 기운 사진은 바로 세우지 않아 기울기가 그대로 남는다.
+        # PC(OCR 버전)에 따라 테두리를 못 찾던 코드도 결과는 맞을 수 있어, 두 화질로 보고 찾은 테두리 수도 따로 센다
+        cls.slight, cls.slight_rules = {}, {}
+        for name, kw in (("선명", {"noise": 0, "blur": 0}), ("흐림·노이즈", {"noise": 12, "blur": 0.8})):
+            images = [to_jpeg(p) for p in pdf_to_photos(io.BytesIO(pdf), angle=0.3, **kw)]
+            counts = []
+
+            def spy(mask, cols, counts=counts):
+                ys = rule_ys(mask, cols)
+                counts.append(len(ys))
+                return ys
+
+            rule_ys = ocr_reader._rule_ys
+            with mock.patch.object(ocr_reader, "_rule_ys", spy):
+                cls.slight[name] = analyze_registry(images, today=TODAY)
+            cls.slight_rules[name] = counts
 
     @staticmethod
     def key(r):
@@ -463,7 +476,15 @@ class RealOcrTest(unittest.TestCase):
         self.check(self.sideways)
 
     def test_slightly_tilted_photo_matches_text_layer(self):
-        self.check(self.slight)
+        for name, r in self.slight.items():
+            with self.subTest(name):
+                self.check(r)
+
+    def test_slightly_tilted_photo_finds_rules(self):
+        for name, counts in self.slight_rules.items():
+            with self.subTest(name):
+                self.assertTrue(counts)
+                self.assertGreaterEqual(min(counts), 1, counts)
 
 
 if __name__ == "__main__":
