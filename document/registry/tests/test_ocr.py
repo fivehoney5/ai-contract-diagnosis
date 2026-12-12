@@ -347,6 +347,24 @@ class HelperTest(unittest.TestCase):
         # 1글자만 삐져나온 것은 자르지 않는다
         self.assertEqual(len(_split_box(Box("근저당권설정", 0, 0, 60, 20, 0.99), [55])), 1)
 
+    @unittest.skipUnless(HAVE_PIL, "numpy 없음")
+    def test_tilted_rule_found(self):
+        # 기울기 보정 뒤에도 1픽셀 두께 테두리가 표 너비에 걸쳐 4픽셀 내려가면 (실등기부 상계 사진)
+        # 한 줄로만 보면 선의 일부만 잡혀 테두리를 놓치고 행이 뭉친다
+        import numpy as np
+
+        from document.registry.ocr_reader import _rule_ys
+
+        mask = np.zeros((200, 1300), dtype=bool)
+        for x in range(100, 1300):
+            mask[100 + (x - 100) * 4 // 1200, x] = True
+        cols = [(100.0, "rank"), (300.0, "purpose"), (600.0, "receipt"), (800.0, "cause"), (1200.0, "holder")]
+        self.assertEqual(len(_rule_ys(mask, cols)), 1)
+        # 글자 줄처럼 듬성듬성한 잉크는 테두리가 아니다
+        text = np.zeros((200, 1300), dtype=bool)
+        text[100:104, 100:1300:3] = True
+        self.assertEqual(_rule_ys(text, cols), [])
+
 
 
 @unittest.skipUnless(HAVE_PIL, "Pillow·numpy 없음")
