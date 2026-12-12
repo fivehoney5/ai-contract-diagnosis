@@ -171,6 +171,37 @@ class FakeOcrTest(unittest.TestCase):
         p = [it for it in basic_page() if not 530 <= it[1][0][1] <= 570]
         self.assert_failed(self.run_pages([p]), "을구 제목은 읽었지만")
 
+    def test_purpose_unread_fails(self):
+        # 가로 640픽셀로 줄인 사진: 을구 머리글 "등기목적"과 그 칸 글자를 못 읽었는데 표 테두리로 행이 나뉘어
+        # 살아 있는 근저당이 "기타"가 되고 선순위 0원으로 나왔다 (2026-12-12)
+        p = [it for it in basic_page() if it[0] != "근저당권설정" and not (it[0] == "등기목적" and it[1][0][1] == 480)]
+        self.assertEqual(len(p), len(basic_page()) - 2)
+        self.assert_failed(self.run_pages([p]), "을구 일부 줄의 등기목적")
+        # 한 글자를 잘못 읽어 어느 권리인지 모르는 경우, 아는 말이 섞였지만 금액이 적힌 경우
+        for bad in ("근저당권선정", "근저당건변경"):
+            with self.subTest(bad):
+                p = [(bad if t == "근저당권설정" else t, b, s) for t, b, s in basic_page()]
+                self.assert_failed(self.run_pages([p]), "을구 일부 줄의 등기목적")
+        # 말소 줄에 근저당 줄이 섞여 금액이 같이 있으면 그 근저당을 놓친 것이다
+        p = basic_page() + [box("2", 110, 640), box("1번근저당권설정등기말소", 220, 640, x1=400),
+                            box("채권최고액 금240,000,000원", 800, 660)]
+        self.assert_failed(self.run_pages([p]), "을구 일부 줄의 등기목적")
+        # 갑구에서 못 읽은 줄은 가압류·신탁일 수 있다
+        self.assert_failed(self.run_pages([basic_page() + [box("3", 110, 380), box("가입류", 220, 380)]]),
+                           "갑구 일부 줄의 등기목적")
+
+    def test_known_other_purpose_is_read(self):
+        # 판정에 쓰지 않는 등기(표시변경 등)와 말소된 줄은 판단보류로 만들지 않는다
+        rows = [box("2-1", 110, 380), box("2번등기명의인표시변경", 220, 380, x1=410)]
+        r = self.run_pages([basic_page() + rows])
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        self.assertEqual(r["senior_amount_used"], 120000000)
+        p = [("근저당권선정" if t == "근저당권설정" else t, b, s) for t, b, s in basic_page()]
+        p += [box("2", 110, 640), box("1번근저당권설정등기말소", 220, 640, x1=400)]
+        r = self.run_pages([p])
+        self.assertEqual(r["data_status_item"]["status"], "ok", r["data_status_item"])
+        self.assertEqual(r["senior_amount_used"], 0)
+
     def test_explicit_empty_eul_is_read_but_low_confidence_and_wrong_section_fail(self):
         empty_eul = [it for it in basic_page() if not 530 <= it[1][0][1] <= 570]
         result = self.run_pages([empty_eul + [box("기록사항 없음", 160, 540)]])
