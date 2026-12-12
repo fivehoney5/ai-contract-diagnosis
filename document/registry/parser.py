@@ -121,9 +121,12 @@ class Entry:
     cancel_basis: list[str] = field(default_factory=list)  # strike, note, parent (살아 있으면 strike_unconfirmed)
     cancelled_by: str | None = None  # 말소 등기의 순위번호
     page: int | None = None
+    purpose_unread: bool = False  # 등기목적을 못 읽은 행 (사진만 본다. 결과에는 넣지 않음)
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        d = asdict(self)
+        d.pop("purpose_unread")
+        return d
 
 
 def mask_text(text: str | None) -> str:
@@ -176,6 +179,25 @@ def classify(purpose: str, cause: str = "") -> str:
                 return "trust"
             return kind
     return "other"
+
+
+# 판정에 쓰지 않지만 실제 등기부에 나오는 등기목적. 사진에서 "other"여도 이 말이 있으면 제대로 읽은 것으로 본다
+KNOWN_OTHER_WORDS = ("변경", "경정", "이전", "말소", "회복", "담보추", "공동담보", "지상권", "지역권", "특약", "대지권",
+                     "별도등기", "금지사항", "공매", "분할", "합병", "파산", "회생")
+MONEY_TEXT_RE = re.compile(r"금[\d,.(][^원]*원")  # "금(판독불가)원"도 포함
+
+
+def is_purpose_unread(section: str, purpose: str, kind: str, holder_text: str | None) -> bool:
+    """사진에서 등기목적을 못 읽은 행인지. 근저당·가압류를 놓치면 선순위 0원처럼 실제보다 안전하게 나온다.
+    등기목적이 비었거나, 모르는 말이거나("근저당권선정"처럼 잘못 읽음), 을구인데 금액이 적힌 행이
+    어느 종류도 아닐 때. 말소 등기에는 금액이 없으므로, 금액이 있으면 다른 행이 섞인 것이다."""
+    if kind not in ("other", "cancellation"):
+        return False
+    p = norm(purpose)
+    if not any(w in p for w in KNOWN_OTHER_WORDS):
+        return True
+    return section == "eul" and not any(w in p for w in ("지상권", "지역권")) \
+        and bool(MONEY_TEXT_RE.search(norm(holder_text)))
 
 
 def mask_holder(holder_text: str | None) -> str | None:
@@ -250,6 +272,7 @@ def build_entries(rows: list[Row], *, trust_strike: bool = True) -> list[Entry]:
             amount=parse_amount(holder, labels) if labels else None,
             holder=mask_holder(holder),
             page=r.page,
+            purpose_unread=is_purpose_unread(r.section, purpose, kind, holder),
         )
         if r.struck_ratio >= STRIKE_RATIO:
             if trust_strike:

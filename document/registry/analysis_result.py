@@ -265,6 +265,14 @@ def analyze_registry(source, *, today: date | None = None, max_age_days: int = R
     if not entries and not title["has_title_section"]:
         return _failed("등기부에서 소유자·빚 기록(갑구·을구)을 찾지 못했어요. 모든 쪽을 빠짐없이 올려 주세요.")
 
+    if ocr_score is not None:
+        # 말소로 확인된 행은 등기목적을 못 읽었어도 선순위·신호에 영향이 없다
+        unread = [name for sec, name in (("gap", "갑구"), ("eul", "을구"))
+                  if any(e.section == sec and e.status == "active" and e.purpose_unread for e in entries)]
+        if unread:
+            return _failed(f"사진에서 {'·'.join(unread)} 일부 줄의 등기목적(근저당권설정 등)을 읽지 못했어요. "
+                           "더 크고 선명하게 찍거나 인터넷등기소에서 발급한 PDF 원본을 올려 주세요.")
+
     issued = parse_date(doc.issued_text)
     is_collective, building_basis = building_type(doc.header_text, title, ocr=ocr_score is not None,
                                                   property_type=property_type)
